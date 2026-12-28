@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, PasswordInput } from '@/components/ui/input';
 import { api, ApiError, setAuthSession } from '@/services/api';
 
 export function LoginPage() {
@@ -95,8 +95,7 @@ export function LoginPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#111827]">Senha</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={8}
                   value={password}

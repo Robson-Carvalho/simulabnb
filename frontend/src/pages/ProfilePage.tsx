@@ -14,7 +14,7 @@ import { ErrorState, LoadingState } from '@/components/StateFeedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, PasswordInput, Textarea } from '@/components/ui/input';
 import { api, ApiError, updateStoredUser } from '@/services/api';
 import type { UserProfile } from '@/types';
 
@@ -399,8 +399,7 @@ export function ProfilePage() {
               <form onSubmit={handleChangePassword} className="space-y-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium">Senha atual</label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     required
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
@@ -408,8 +407,7 @@ export function ProfilePage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium">Nova senha</label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={8}
                     value={newPassword}
@@ -418,8 +416,7 @@ export function ProfilePage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium">Confirmar nova senha</label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={8}
                     value={confirmPassword}
