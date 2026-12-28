@@ -33,7 +33,7 @@ export function SchedulePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [disciplineId, setDisciplineId] = useState('disc_cb');
+  const [disciplineId, setDisciplineId] = useState('');
   const [topicName, setTopicName] = useState('');
   const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>('SEGUNDA');
   const [plannedMinutes, setPlannedMinutes] = useState('60');
@@ -47,6 +47,7 @@ export function SchedulePage() {
       const [schRes, discRes] = await Promise.all([api.listSchedule(), api.listDisciplines()]);
       setData(schRes);
       setDisciplines(discRes.items);
+      setDisciplineId((current) => current || discRes.items[0]?.id || '');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro ao carregar cronograma.');
     } finally {

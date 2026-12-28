@@ -16,8 +16,8 @@ Guia operacional para agentes de código e desenvolvedores no repositório `Robs
 
 ## 2. Stack e Arquitetura
 
-- **Backend (`backend/`):** Node.js 20, TypeScript (strict), Express, Zod, PostgreSQL **externo/online** (`pg` via `DATABASE_URL`), JWT (`jsonwebtoken` + `bcryptjs`).
-  - Camadas: `routes/` -> `middlewares/` -> `controllers/` -> `services/` + `schemas/` + `config/`.
+- **Backend (`backend/`):** Node.js 20, TypeScript (strict), Express, Zod, **Drizzle ORM** + PostgreSQL **externo/online** (`pg` via `DATABASE_URL`) com migrations SQL versionadas aplicadas automaticamente no boot (`backend/drizzle/`), JWT (`jsonwebtoken` + `bcryptjs`).
+  - Camadas: `routes/` -> `middlewares/` -> `controllers/` -> `services/` + `schemas/` + `db/` + `config/`.
   - Endpoint de saúde obrigatório: `GET /api/health`.
 - **Frontend (`frontend/`):** React 18, Vite, TypeScript (strict), Tailwind CSS, primitivos shadcn/ui (`src/components/ui/`), Recharts, React Router.
 - **Infraestrutura (`docker/`, `.github/workflows/deploy.yml`):**
@@ -39,6 +39,8 @@ make install       # Instala dependências em backend/ e frontend/
 make typecheck     # tsc --noEmit em backend e frontend
 make lint          # ESLint em backend e frontend
 make build         # Build de produção local em backend e frontend
+make db-generate   # Gera nova migration SQL via Drizzle Kit (backend/drizzle/)
+make db-migrate    # Aplica migrations pendentes no PostgreSQL externo
 make clean         # Remove dist/ de backend e frontend
 ```
 

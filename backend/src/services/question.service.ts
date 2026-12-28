@@ -1,4 +1,7 @@
+import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
+import { getDb } from '../config/database';
+import { answerHistory, questions } from '../db/schema';
 import { AppError } from '../middlewares/error.middleware';
 import {
   REQUIRED_IMPORT_COLUMNS,
@@ -8,12 +11,11 @@ import {
   type QuestionImportRow
 } from '../schemas/question.schema';
 import { ensureDisciplineAndTopic } from './discipline.service';
-import {
-  answerHistoryStore,
-  generateId,
-  questionsStore,
-  type QuestionRecord
-} from './store.service';
+
+export interface QuestionDto extends QuestionImportRow {
+  id: string;
+  createdAt: string;
+}
 
 export interface ImportRowError {
   rowNumber: number;
@@ -31,50 +33,82 @@ export interface SpreadsheetPreviewResult {
   errors: ImportRowError[];
 }
 
-export function listQuestions(filters: QuestionFilterInput): {
-  items: QuestionRecord[];
+export function mapQuestionRowToDto(row: typeof questions.$inferSelect): QuestionDto {
+  return {
+    id: row.id,
+    disciplina: row.disciplina,
+    assunto: row.assunto,
+    banca: row.banca as QuestionDto['banca'],
+    ano: row.ano,
+    enunciado: row.enunciado,
+    alternativa_a: row.alternativaA,
+    alternativa_b: row.alternativaB,
+    alternativa_c: row.alternativaC,
+    alternativa_d: row.alternativaD,
+    alternativa_e: row.alternativaE,
+    gabarito: row.gabarito as QuestionDto['gabarito'],
+    comentario: row.comentario,
+    dificuldade: row.dificuldade as QuestionDto['dificuldade'],
+    origem: row.origem as QuestionDto['origem'],
+    createdAt: row.createdAt.toISOString()
+  };
+}
+
+export async function listQuestions(filters: QuestionFilterInput): Promise<{
+  items: QuestionDto[];
   total: number;
   page: number;
   limit: number;
   totalPages: number;
-} {
-  let result = [...questionsStore];
+}> {
+  const db = getDb();
+  const conditions: SQL[] = [];
 
   if (filters.banca) {
-    const bancaLower = filters.banca.toLowerCase();
-    result = result.filter((q) => q.banca.toLowerCase() === bancaLower);
+    conditions.push(ilike(questions.banca, filters.banca));
   }
   if (filters.disciplina) {
-    const discLower = filters.disciplina.toLowerCase();
-    result = result.filter((q) => q.disciplina.toLowerCase() === discLower);
+    conditions.push(ilike(questions.disciplina, filters.disciplina));
   }
   if (filters.assunto) {
-    const topicLower = filters.assunto.toLowerCase();
-    result = result.filter((q) => q.assunto.toLowerCase() === topicLower);
+    conditions.push(ilike(questions.assunto, filters.assunto));
   }
   if (filters.origem) {
-    result = result.filter((q) => q.origem === filters.origem);
+    conditions.push(eq(questions.origem, filters.origem));
   }
   if (filters.dificuldade) {
-    result = result.filter((q) => q.dificuldade === filters.dificuldade);
+    conditions.push(eq(questions.dificuldade, filters.dificuldade));
   }
   if (filters.search) {
-    const term = filters.search.toLowerCase();
-    result = result.filter(
-      (q) =>
-        q.enunciado.toLowerCase().includes(term) ||
-        q.disciplina.toLowerCase().includes(term) ||
-        q.assunto.toLowerCase().includes(term)
+    const pattern = `%${filters.search}%`;
+    const searchCond = or(
+      ilike(questions.enunciado, pattern),
+      ilike(questions.disciplina, pattern),
+      ilike(questions.assunto, pattern)
     );
+    if (searchCond) {
+      conditions.push(searchCond);
+    }
   }
 
-  const total = result.length;
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const offset = (filters.page - 1) * filters.limit;
+
+  const [[{ total }], rows] = await Promise.all([
+    db.select({ total: count() }).from(questions).where(whereClause),
+    db
+      .select()
+      .from(questions)
+      .where(whereClause)
+      .orderBy(desc(questions.createdAt))
+      .limit(filters.limit)
+      .offset(offset)
+  ]);
+
   const totalPages = Math.max(1, Math.ceil(total / filters.limit));
-  const start = (filters.page - 1) * filters.limit;
-  const items = result.slice(start, start + filters.limit);
 
   return {
-    items,
+    items: rows.map(mapQuestionRowToDto),
     total,
     page: filters.page,
     limit: filters.limit,
@@ -82,50 +116,74 @@ export function listQuestions(filters: QuestionFilterInput): {
   };
 }
 
-export function createQuestion(input: CreateQuestionInput): QuestionRecord {
-  ensureDisciplineAndTopic(input.disciplina, input.assunto);
+export async function createQuestion(input: CreateQuestionInput): Promise<QuestionDto> {
+  const db = getDb();
+  const { disciplineId, topicId } = await ensureDisciplineAndTopic(
+    input.disciplina,
+    input.assunto
+  );
 
-  const created: QuestionRecord = {
-    ...input,
-    id: generateId('q'),
-    createdAt: new Date().toISOString()
-  };
+  const [created] = await db
+    .insert(questions)
+    .values({
+      disciplineId,
+      topicId,
+      disciplina: input.disciplina,
+      assunto: input.assunto,
+      banca: input.banca,
+      ano: input.ano,
+      enunciado: input.enunciado,
+      alternativaA: input.alternativa_a,
+      alternativaB: input.alternativa_b,
+      alternativaC: input.alternativa_c,
+      alternativaD: input.alternativa_d,
+      alternativaE: input.alternativa_e,
+      gabarito: input.gabarito,
+      comentario: input.comentario,
+      dificuldade: input.dificuldade,
+      origem: input.origem
+    })
+    .returning();
 
-  questionsStore.unshift(created);
-  return created;
+  return mapQuestionRowToDto(created);
 }
 
-export function answerQuestion(
+export async function answerQuestion(
   questionId: string,
   selectedOption: 'A' | 'B' | 'C' | 'D' | 'E'
-): {
+): Promise<{
   questionId: string;
   selectedOption: 'A' | 'B' | 'C' | 'D' | 'E';
   correctOption: 'A' | 'B' | 'C' | 'D' | 'E';
   isCorrect: boolean;
   comentario: string;
-} {
-  const question = questionsStore.find((q) => q.id === questionId);
+}> {
+  const db = getDb();
+  const [question] = await db
+    .select()
+    .from(questions)
+    .where(eq(questions.id, questionId))
+    .limit(1);
+
   if (!question) {
     throw new AppError('Questao nao encontrada.', 404, 'QUESTION_NOT_FOUND');
   }
 
-  const isCorrect = question.gabarito === selectedOption;
+  const correctOption = question.gabarito as 'A' | 'B' | 'C' | 'D' | 'E';
+  const isCorrect = correctOption === selectedOption;
 
-  answerHistoryStore.push({
-    id: generateId('ans'),
+  await db.insert(answerHistory).values({
     questionId: question.id,
     disciplina: question.disciplina,
     assunto: question.assunto,
     selectedOption,
-    isCorrect,
-    answeredAt: new Date().toISOString()
+    isCorrect
   });
 
   return {
     questionId: question.id,
     selectedOption,
-    correctOption: question.gabarito,
+    correctOption,
     isCorrect,
     comentario: question.comentario
   };
@@ -313,11 +371,50 @@ export async function previewSpreadsheetImport(
   };
 }
 
-export function confirmSpreadsheetImport(rows: QuestionImportRow[]): {
+export async function confirmSpreadsheetImport(rows: QuestionImportRow[]): Promise<{
   importedCount: number;
-  items: QuestionRecord[];
-} {
-  const createdItems = rows.map((row) => createQuestion(row));
+  items: QuestionDto[];
+}> {
+  const db = getDb();
+
+  const createdItems = await db.transaction(async (tx) => {
+    const inserted: QuestionDto[] = [];
+
+    for (const row of rows) {
+      const { disciplineId, topicId } = await ensureDisciplineAndTopic(
+        row.disciplina,
+        row.assunto,
+        tx
+      );
+
+      const [created] = await tx
+        .insert(questions)
+        .values({
+          disciplineId,
+          topicId,
+          disciplina: row.disciplina,
+          assunto: row.assunto,
+          banca: row.banca,
+          ano: row.ano,
+          enunciado: row.enunciado,
+          alternativaA: row.alternativa_a,
+          alternativaB: row.alternativa_b,
+          alternativaC: row.alternativa_c,
+          alternativaD: row.alternativa_d,
+          alternativaE: row.alternativa_e,
+          gabarito: row.gabarito,
+          comentario: row.comentario,
+          dificuldade: row.dificuldade,
+          origem: row.origem
+        })
+        .returning();
+
+      inserted.push(mapQuestionRowToDto(created));
+    }
+
+    return inserted;
+  });
+
   return {
     importedCount: createdItems.length,
     items: createdItems

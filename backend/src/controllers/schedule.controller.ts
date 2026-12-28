@@ -9,30 +9,42 @@ import {
   updateScheduleItem
 } from '../services/schedule.service';
 
-export function listScheduleController(_req: Request, res: Response): void {
-  res.status(200).json(listScheduleItems());
+export async function listScheduleController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const data = await listScheduleItems();
+    res.status(200).json(data);
+  } catch (error) {
+    next(error);
+  }
 }
 
-export function createScheduleController(
+export async function createScheduleController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const created = createScheduleItem(req.body as CreateScheduleItemInput);
+    const created = await createScheduleItem(req.body as CreateScheduleItemInput);
     res.status(201).json({ item: created });
   } catch (error) {
     next(error);
   }
 }
 
-export function updateScheduleController(
+export async function updateScheduleController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const updated = updateScheduleItem(String(req.params.id), req.body as UpdateScheduleItemInput);
+    const updated = await updateScheduleItem(
+      String(req.params.id),
+      req.body as UpdateScheduleItemInput
+    );
     res.status(200).json({ item: updated });
   } catch (error) {
     next(error);

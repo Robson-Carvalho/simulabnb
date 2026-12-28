@@ -6,7 +6,7 @@ WORKDIR /app
 COPY backend/package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-COPY backend/tsconfig.json ./
+COPY backend/tsconfig*.json ./
 COPY backend/src ./src
 RUN npm run build
 
@@ -21,6 +21,7 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
   && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
+COPY backend/drizzle ./drizzle
 
 USER node
 

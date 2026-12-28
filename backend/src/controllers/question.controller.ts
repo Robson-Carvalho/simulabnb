@@ -14,32 +14,40 @@ import {
   previewSpreadsheetImport
 } from '../services/question.service';
 
-export function listQuestionsController(req: Request, res: Response): void {
-  const result = listQuestions(req.query as unknown as QuestionFilterInput);
-  res.status(200).json(result);
-}
-
-export function createQuestionController(
+export async function listQuestionsController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const created = createQuestion(req.body as CreateQuestionInput);
+    const result = await listQuestions(req.query as unknown as QuestionFilterInput);
+    res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createQuestionController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const created = await createQuestion(req.body as CreateQuestionInput);
     res.status(201).json({ item: created });
   } catch (error) {
     next(error);
   }
 }
 
-export function answerQuestionController(
+export async function answerQuestionController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
     const { selectedOption } = req.body as AnswerQuestionInput;
-    const result = answerQuestion(String(req.params.id), selectedOption);
+    const result = await answerQuestion(String(req.params.id), selectedOption);
     res.status(200).json(result);
   } catch (error) {
     next(error);
@@ -67,14 +75,14 @@ export async function previewImportController(
   }
 }
 
-export function confirmImportController(
+export async function confirmImportController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
     const { rows } = req.body as { rows: QuestionImportRow[] };
-    const result = confirmSpreadsheetImport(rows);
+    const result = await confirmSpreadsheetImport(rows);
     res.status(201).json(result);
   } catch (error) {
     next(error);

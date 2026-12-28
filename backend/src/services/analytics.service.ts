@@ -1,9 +1,6 @@
-import {
-  answerHistoryStore,
-  disciplinesStore,
-  mockExamsStore,
-  questionsStore
-} from './store.service';
+import { asc, count, eq } from 'drizzle-orm';
+import { getDb } from '../config/database';
+import { answerHistory, disciplines, mockExams, questions } from '../db/schema';
 
 export interface DisciplinePerformance {
   disciplina: string;
@@ -43,14 +40,27 @@ export interface DashboardAnalytics {
   weakSpots: WeakSpot[];
 }
 
-export function getDashboardAnalytics(): DashboardAnalytics {
-  const totalAnswered = answerHistoryStore.length;
-  const totalCorrect = answerHistoryStore.filter((entry) => entry.isCorrect).length;
+export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
+  const db = getDb();
+
+  const [[{ totalQuestionsBank }], [{ completedMockExams }], allDisciplines, allAnswers] =
+    await Promise.all([
+      db.select({ totalQuestionsBank: count() }).from(questions),
+      db
+        .select({ completedMockExams: count() })
+        .from(mockExams)
+        .where(eq(mockExams.status, 'COMPLETED')),
+      db.select().from(disciplines).orderBy(asc(disciplines.name)),
+      db.select().from(answerHistory).orderBy(asc(answerHistory.answeredAt))
+    ]);
+
+  const totalAnswered = allAnswers.length;
+  const totalCorrect = allAnswers.filter((entry) => entry.isCorrect).length;
   const overallAccuracy =
     totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
-  const byDiscipline: DisciplinePerformance[] = disciplinesStore.map((discipline) => {
-    const entries = answerHistoryStore.filter(
+  const byDiscipline: DisciplinePerformance[] = allDisciplines.map((discipline) => {
+    const entries = allAnswers.filter(
       (a) => a.disciplina.toLowerCase() === discipline.name.toLowerCase()
     );
     const correct = entries.filter((a) => a.isCorrect).length;
@@ -71,7 +81,7 @@ export function getDashboardAnalytics(): DashboardAnalytics {
     { disciplina: string; assunto: string; answered: number; correct: number }
   >();
 
-  for (const answer of answerHistoryStore) {
+  for (const answer of allAnswers) {
     const key = `${answer.disciplina}::${answer.assunto}`;
     const existing = topicMap.get(key) ?? {
       disciplina: answer.disciplina,
@@ -87,7 +97,7 @@ export function getDashboardAnalytics(): DashboardAnalytics {
   const weakSpots: WeakSpot[] = Array.from(topicMap.values())
     .map((entry) => {
       const accuracy = Math.round((entry.correct / entry.answered) * 100);
-      const disc = disciplinesStore.find(
+      const disc = allDisciplines.find(
         (d) => d.name.toLowerCase() === entry.disciplina.toLowerCase()
       );
       const examWeight = disc?.examWeight ?? 1;
@@ -110,20 +120,37 @@ export function getDashboardAnalytics(): DashboardAnalytics {
     .filter((spot) => spot.accuracy < 70)
     .sort((a, b) => a.accuracy - b.accuracy || b.examWeight - a.examWeight);
 
-  const evolution: EvolutionPoint[] = [
-    { period: 'Sem 1', accuracy: 58, answered: 32 },
-    { period: 'Sem 2', accuracy: 64, answered: 45 },
-    { period: 'Sem 3', accuracy: 69, answered: 54 },
-    { period: 'Sem 4', accuracy: 74, answered: 62 },
-    { period: 'Atual', accuracy: overallAccuracy || 75, answered: totalAnswered }
-  ];
+  const dayMap = new Map<string, { answered: number; correct: number }>();
+  for (const answer of allAnswers) {
+    const label = answer.answeredAt.toISOString().slice(5, 10); // MM-DD
+    const bucket = dayMap.get(label) ?? { answered: 0, correct: 0 };
+    bucket.answered += 1;
+    if (answer.isCorrect) bucket.correct += 1;
+    dayMap.set(label, bucket);
+  }
+
+  const evolutionFromHistory: EvolutionPoint[] = Array.from(dayMap.entries())
+    .slice(-7)
+    .map(([period, stats]) => ({
+      period,
+      answered: stats.answered,
+      accuracy: Math.round((stats.correct / stats.answered) * 100)
+    }));
+
+  const evolution: EvolutionPoint[] =
+    evolutionFromHistory.length >= 2
+      ? evolutionFromHistory
+      : [
+          { period: 'Base', accuracy: Math.max(0, overallAccuracy - 10), answered: 0 },
+          { period: 'Atual', accuracy: overallAccuracy, answered: totalAnswered }
+        ];
 
   return {
     overview: {
-      totalQuestionsBank: questionsStore.length,
+      totalQuestionsBank,
       totalAnswered,
       overallAccuracy,
-      completedMockExams: mockExamsStore.filter((m) => m.status === 'COMPLETED').length,
+      completedMockExams,
       weakSpotsCount: weakSpots.length
     },
     byDiscipline,

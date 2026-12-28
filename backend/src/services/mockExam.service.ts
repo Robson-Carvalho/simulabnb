@@ -1,20 +1,31 @@
+import { and, desc, eq, ilike, inArray, type SQL } from 'drizzle-orm';
+import { getDb } from '../config/database';
+import { answerHistory, mockExams, questions } from '../db/schema';
 import { AppError } from '../middlewares/error.middleware';
 import type { CreateMockExamInput, SubmitMockExamInput } from '../schemas/mockExam.schema';
-import {
-  answerHistoryStore,
-  generateId,
-  mockExamsStore,
-  questionsStore,
-  type MockExamRecord,
-  type QuestionRecord
-} from './store.service';
+import { mapQuestionRowToDto, type QuestionDto } from './question.service';
 
-export interface MockExamDetail extends MockExamRecord {
-  questions: Omit<QuestionRecord, 'gabarito' | 'comentario'>[];
+export interface MockExamDto {
+  id: string;
+  title: string;
+  banca: string;
+  durationMinutes: number;
+  questionIds: string[];
+  status: 'IN_PROGRESS' | 'COMPLETED';
+  createdAt: string;
+  finishedAt?: string;
+  elapsedSeconds?: number;
+  score?: number;
+  correctCount?: number;
+  totalQuestions: number;
+}
+
+export interface MockExamDetail extends MockExamDto {
+  questions: Omit<QuestionDto, 'gabarito' | 'comentario'>[];
 }
 
 export interface MockExamResult {
-  exam: MockExamRecord;
+  exam: MockExamDto;
   correctCount: number;
   wrongCount: number;
   unansweredCount: number;
@@ -36,23 +47,48 @@ export interface MockExamResult {
   }>;
 }
 
-export function listMockExams(): MockExamRecord[] {
-  return mockExamsStore;
+function mapMockExamRow(row: typeof mockExams.$inferSelect): MockExamDto {
+  return {
+    id: row.id,
+    title: row.title,
+    banca: row.banca,
+    durationMinutes: row.durationMinutes,
+    questionIds: row.questionIds,
+    status: row.status === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS',
+    createdAt: row.createdAt.toISOString(),
+    ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
+    ...(row.elapsedSeconds !== null ? { elapsedSeconds: row.elapsedSeconds } : {}),
+    ...(row.score !== null ? { score: row.score } : {}),
+    ...(row.correctCount !== null ? { correctCount: row.correctCount } : {}),
+    totalQuestions: row.totalQuestions
+  };
 }
 
-export function createMockExam(input: CreateMockExamInput): MockExamDetail {
-  let candidates = [...questionsStore];
+export async function listMockExams(): Promise<MockExamDto[]> {
+  const db = getDb();
+  const rows = await db.select().from(mockExams).orderBy(desc(mockExams.createdAt));
+  return rows.map(mapMockExamRow);
+}
+
+export async function createMockExam(input: CreateMockExamInput): Promise<MockExamDetail> {
+  const db = getDb();
+  const conditions: SQL[] = [];
 
   if (input.banca) {
-    const lowerBanca = input.banca.toLowerCase();
-    candidates = candidates.filter((q) => q.banca.toLowerCase() === lowerBanca);
+    conditions.push(ilike(questions.banca, input.banca));
   }
   if (input.disciplineName) {
-    const lowerDisc = input.disciplineName.toLowerCase();
-    candidates = candidates.filter((q) => q.disciplina.toLowerCase() === lowerDisc);
+    conditions.push(ilike(questions.disciplina, input.disciplineName));
   }
 
-  if (candidates.length === 0) {
+  const selected = await db
+    .select()
+    .from(questions)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(questions.createdAt))
+    .limit(input.questionCount);
+
+  if (selected.length === 0) {
     throw new AppError(
       'Nao ha questoes disponiveis para os criterios informados.',
       400,
@@ -60,50 +96,72 @@ export function createMockExam(input: CreateMockExamInput): MockExamDetail {
     );
   }
 
-  const selected = candidates.slice(0, Math.min(input.questionCount, candidates.length));
-
-  const exam: MockExamRecord = {
-    id: generateId('sim'),
-    title: input.title,
-    banca: input.banca ?? 'FGV / Misto',
-    durationMinutes: input.durationMinutes,
-    questionIds: selected.map((q) => q.id),
-    status: 'IN_PROGRESS',
-    createdAt: new Date().toISOString(),
-    totalQuestions: selected.length
-  };
-
-  mockExamsStore.unshift(exam);
+  const [created] = await db
+    .insert(mockExams)
+    .values({
+      title: input.title,
+      banca: input.banca ?? 'FGV / Misto',
+      durationMinutes: input.durationMinutes,
+      questionIds: selected.map((q) => q.id),
+      status: 'IN_PROGRESS',
+      totalQuestions: selected.length
+    })
+    .returning();
 
   return {
-    ...exam,
-    questions: selected.map(({ gabarito: _g, comentario: _c, ...rest }) => rest)
+    ...mapMockExamRow(created),
+    questions: selected.map((q) => {
+      const { gabarito: _g, comentario: _c, ...rest } = mapQuestionRowToDto(q);
+      return rest;
+    })
   };
 }
 
-export function getMockExamById(id: string): MockExamDetail {
-  const exam = mockExamsStore.find((entry) => entry.id === id);
+export async function getMockExamById(id: string): Promise<MockExamDetail> {
+  const db = getDb();
+  const [exam] = await db.select().from(mockExams).where(eq(mockExams.id, id)).limit(1);
+
   if (!exam) {
     throw new AppError('Simulado nao encontrado.', 404, 'MOCK_EXAM_NOT_FOUND');
   }
 
-  const questions = exam.questionIds
-    .map((qId) => questionsStore.find((q) => q.id === qId))
-    .filter((q): q is QuestionRecord => Boolean(q))
-    .map(({ gabarito: _g, comentario: _c, ...rest }) => rest);
+  const fetchedQuestions =
+    exam.questionIds.length > 0
+      ? await db.select().from(questions).where(inArray(questions.id, exam.questionIds))
+      : [];
+
+  const questionMap = new Map(fetchedQuestions.map((q) => [q.id, q]));
+  const orderedQuestions = exam.questionIds
+    .map((qId) => questionMap.get(qId))
+    .filter((q): q is typeof questions.$inferSelect => Boolean(q))
+    .map((q) => {
+      const { gabarito: _g, comentario: _c, ...rest } = mapQuestionRowToDto(q);
+      return rest;
+    });
 
   return {
-    ...exam,
-    questions
+    ...mapMockExamRow(exam),
+    questions: orderedQuestions
   };
 }
 
-export function submitMockExam(id: string, input: SubmitMockExamInput): MockExamResult {
-  const exam = mockExamsStore.find((entry) => entry.id === id);
+export async function submitMockExam(
+  id: string,
+  input: SubmitMockExamInput
+): Promise<MockExamResult> {
+  const db = getDb();
+  const [exam] = await db.select().from(mockExams).where(eq(mockExams.id, id)).limit(1);
+
   if (!exam) {
     throw new AppError('Simulado nao encontrado.', 404, 'MOCK_EXAM_NOT_FOUND');
   }
 
+  const fetchedQuestions =
+    exam.questionIds.length > 0
+      ? await db.select().from(questions).where(inArray(questions.id, exam.questionIds))
+      : [];
+
+  const questionMap = new Map(fetchedQuestions.map((q) => [q.id, q]));
   const answerMap = new Map(
     input.answers.map((entry) => [entry.questionId, entry.selectedOption])
   );
@@ -114,9 +172,10 @@ export function submitMockExam(id: string, input: SubmitMockExamInput): MockExam
 
   const disciplineStats = new Map<string, { total: number; correct: number }>();
   const review: MockExamResult['review'] = [];
+  const historyRowsToInsert: Array<typeof answerHistory.$inferInsert> = [];
 
   for (const questionId of exam.questionIds) {
-    const question = questionsStore.find((q) => q.id === questionId);
+    const question = questionMap.get(questionId);
     if (!question) continue;
 
     const selectedOption = answerMap.get(questionId) ?? null;
@@ -131,14 +190,13 @@ export function submitMockExam(id: string, input: SubmitMockExamInput): MockExam
     }
 
     if (selectedOption !== null) {
-      answerHistoryStore.push({
-        id: generateId('ans'),
+      historyRowsToInsert.push({
         questionId: question.id,
+        mockExamId: exam.id,
         disciplina: question.disciplina,
         assunto: question.assunto,
         selectedOption,
-        isCorrect,
-        answeredAt: new Date().toISOString()
+        isCorrect
       });
     }
 
@@ -160,12 +218,27 @@ export function submitMockExam(id: string, input: SubmitMockExamInput): MockExam
 
   const total = Math.max(1, exam.questionIds.length);
   const score = Math.round((correctCount / total) * 100);
+  const finishedAt = new Date();
 
-  exam.status = 'COMPLETED';
-  exam.finishedAt = new Date().toISOString();
-  exam.elapsedSeconds = input.elapsedSeconds;
-  exam.correctCount = correctCount;
-  exam.score = score;
+  const updatedExam = await db.transaction(async (tx) => {
+    if (historyRowsToInsert.length > 0) {
+      await tx.insert(answerHistory).values(historyRowsToInsert);
+    }
+
+    const [updated] = await tx
+      .update(mockExams)
+      .set({
+        status: 'COMPLETED',
+        finishedAt,
+        elapsedSeconds: input.elapsedSeconds,
+        correctCount,
+        score
+      })
+      .where(eq(mockExams.id, exam.id))
+      .returning();
+
+    return updated;
+  });
 
   const byDiscipline = Array.from(disciplineStats.entries()).map(([disciplina, stats]) => ({
     disciplina,
@@ -175,7 +248,7 @@ export function submitMockExam(id: string, input: SubmitMockExamInput): MockExam
   }));
 
   return {
-    exam,
+    exam: mapMockExamRow(updatedExam),
     correctCount,
     wrongCount,
     unansweredCount,

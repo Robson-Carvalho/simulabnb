@@ -1,123 +1,251 @@
+import { and, asc, count, eq, ilike } from 'drizzle-orm';
+import { getDb, type AppDatabase } from '../config/database';
+import { disciplines, questions, topics } from '../db/schema';
 import { AppError } from '../middlewares/error.middleware';
 import type {
   CreateDisciplineInput,
   CreateTopicInput,
   UpdateDisciplineInput
 } from '../schemas/discipline.schema';
-import {
-  disciplinesStore,
-  generateId,
-  questionsStore,
-  type DisciplineRecord,
-  type TopicRecord
-} from './store.service';
 
-export interface DisciplineWithCounts extends DisciplineRecord {
+export interface TopicDto {
+  id: string;
+  disciplineId: string;
+  name: string;
+  examWeight: number;
+}
+
+export interface DisciplineWithCounts {
+  id: string;
+  name: string;
+  code: string;
+  examWeight: number;
+  description: string;
+  topics: TopicDto[];
   questionCount: number;
 }
 
-export function listDisciplines(): DisciplineWithCounts[] {
-  return disciplinesStore.map((discipline) => ({
-    ...discipline,
-    questionCount: questionsStore.filter(
-      (q) => q.disciplina.toLowerCase() === discipline.name.toLowerCase()
-    ).length
+type DbExecutor = Pick<AppDatabase, 'select' | 'insert'>;
+
+function buildDisciplineCode(name: string, explicitCode?: string): string {
+  if (explicitCode) return explicitCode.toUpperCase();
+  return name
+    .split(/\s+/)
+    .map((word) => word[0] ?? '')
+    .join('')
+    .slice(0, 4)
+    .toUpperCase();
+}
+
+export async function listDisciplines(): Promise<DisciplineWithCounts[]> {
+  const db = getDb();
+
+  const [allDisciplines, allTopics, questionCounts] = await Promise.all([
+    db.select().from(disciplines).orderBy(asc(disciplines.name)),
+    db.select().from(topics).orderBy(asc(topics.name)),
+    db
+      .select({
+        disciplineId: questions.disciplineId,
+        total: count()
+      })
+      .from(questions)
+      .groupBy(questions.disciplineId)
+  ]);
+
+  const countMap = new Map(questionCounts.map((row) => [row.disciplineId, row.total]));
+  const topicsByDiscipline = new Map<string, TopicDto[]>();
+
+  for (const topic of allTopics) {
+    const list = topicsByDiscipline.get(topic.disciplineId) ?? [];
+    list.push({
+      id: topic.id,
+      disciplineId: topic.disciplineId,
+      name: topic.name,
+      examWeight: topic.examWeight
+    });
+    topicsByDiscipline.set(topic.disciplineId, list);
+  }
+
+  return allDisciplines.map((d) => ({
+    id: d.id,
+    name: d.name,
+    code: d.code,
+    examWeight: d.examWeight,
+    description: d.description,
+    topics: topicsByDiscipline.get(d.id) ?? [],
+    questionCount: countMap.get(d.id) ?? 0
   }));
 }
 
-export function createDiscipline(input: CreateDisciplineInput): DisciplineRecord {
-  const duplicate = disciplinesStore.find(
-    (d) => d.name.toLowerCase() === input.name.toLowerCase()
-  );
-  if (duplicate) {
+export async function createDiscipline(input: CreateDisciplineInput): Promise<DisciplineWithCounts> {
+  const db = getDb();
+
+  const [existing] = await db
+    .select({ id: disciplines.id })
+    .from(disciplines)
+    .where(ilike(disciplines.name, input.name))
+    .limit(1);
+
+  if (existing) {
     throw new AppError('Ja existe uma disciplina com este nome.', 409, 'DISCIPLINE_EXISTS');
   }
 
-  const code =
-    input.code ??
-    input.name
-      .split(/\s+/)
-      .map((word) => word[0])
-      .join('')
-      .slice(0, 4)
-      .toUpperCase();
+  const [created] = await db
+    .insert(disciplines)
+    .values({
+      name: input.name,
+      code: buildDisciplineCode(input.name, input.code),
+      examWeight: input.examWeight,
+      description: input.description ?? ''
+    })
+    .returning();
 
-  const created: DisciplineRecord = {
-    id: generateId('disc'),
-    name: input.name,
-    code,
-    examWeight: input.examWeight,
-    description: input.description ?? '',
-    topics: []
+  return {
+    id: created.id,
+    name: created.name,
+    code: created.code,
+    examWeight: created.examWeight,
+    description: created.description,
+    topics: [],
+    questionCount: 0
   };
-
-  disciplinesStore.push(created);
-  return created;
 }
 
-export function updateDiscipline(id: string, input: UpdateDisciplineInput): DisciplineRecord {
-  const discipline = disciplinesStore.find((d) => d.id === id);
-  if (!discipline) {
+export async function updateDiscipline(
+  id: string,
+  input: UpdateDisciplineInput
+): Promise<DisciplineWithCounts> {
+  const db = getDb();
+
+  const [existing] = await db
+    .select()
+    .from(disciplines)
+    .where(eq(disciplines.id, id))
+    .limit(1);
+
+  if (!existing) {
     throw new AppError('Disciplina nao encontrada.', 404, 'DISCIPLINE_NOT_FOUND');
   }
 
-  if (input.name !== undefined) discipline.name = input.name;
-  if (input.code !== undefined) discipline.code = input.code;
-  if (input.examWeight !== undefined) discipline.examWeight = input.examWeight;
-  if (input.description !== undefined) discipline.description = input.description;
+  const [updated] = await db
+    .update(disciplines)
+    .set({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.code !== undefined ? { code: input.code } : {}),
+      ...(input.examWeight !== undefined ? { examWeight: input.examWeight } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {})
+    })
+    .where(eq(disciplines.id, id))
+    .returning();
 
-  return discipline;
+  const [discTopics, [{ total }]] = await Promise.all([
+    db.select().from(topics).where(eq(topics.disciplineId, id)).orderBy(asc(topics.name)),
+    db.select({ total: count() }).from(questions).where(eq(questions.disciplineId, id))
+  ]);
+
+  return {
+    id: updated.id,
+    name: updated.name,
+    code: updated.code,
+    examWeight: updated.examWeight,
+    description: updated.description,
+    topics: discTopics.map((t) => ({
+      id: t.id,
+      disciplineId: t.disciplineId,
+      name: t.name,
+      examWeight: t.examWeight
+    })),
+    questionCount: total
+  };
 }
 
-export function addTopicToDiscipline(
+export async function addTopicToDiscipline(
   disciplineId: string,
   input: CreateTopicInput
-): TopicRecord {
-  const discipline = disciplinesStore.find((d) => d.id === disciplineId);
+): Promise<TopicDto> {
+  const db = getDb();
+
+  const [discipline] = await db
+    .select({ id: disciplines.id })
+    .from(disciplines)
+    .where(eq(disciplines.id, disciplineId))
+    .limit(1);
+
   if (!discipline) {
     throw new AppError('Disciplina nao encontrada.', 404, 'DISCIPLINE_NOT_FOUND');
   }
 
-  const duplicate = discipline.topics.find(
-    (t) => t.name.toLowerCase() === input.name.toLowerCase()
-  );
+  const [duplicate] = await db
+    .select({ id: topics.id })
+    .from(topics)
+    .where(and(eq(topics.disciplineId, disciplineId), ilike(topics.name, input.name)))
+    .limit(1);
+
   if (duplicate) {
     throw new AppError('Este assunto ja esta cadastrado na disciplina.', 409, 'TOPIC_EXISTS');
   }
 
-  const topic: TopicRecord = {
-    id: generateId('top'),
-    disciplineId,
-    name: input.name,
-    examWeight: input.examWeight
-  };
+  const [created] = await db
+    .insert(topics)
+    .values({
+      disciplineId,
+      name: input.name,
+      examWeight: input.examWeight
+    })
+    .returning();
 
-  discipline.topics.push(topic);
-  return topic;
+  return {
+    id: created.id,
+    disciplineId: created.disciplineId,
+    name: created.name,
+    examWeight: created.examWeight
+  };
 }
 
-export function ensureDisciplineAndTopic(disciplineName: string, topicName: string): void {
-  let discipline = disciplinesStore.find(
-    (d) => d.name.toLowerCase() === disciplineName.toLowerCase()
-  );
+export async function ensureDisciplineAndTopic(
+  disciplineName: string,
+  topicName: string,
+  executor?: DbExecutor
+): Promise<{ disciplineId: string; topicId: string }> {
+  const db = executor ?? getDb();
+
+  let [discipline] = await db
+    .select()
+    .from(disciplines)
+    .where(ilike(disciplines.name, disciplineName))
+    .limit(1);
 
   if (!discipline) {
-    discipline = createDiscipline({
-      name: disciplineName,
-      examWeight: 1
-    });
+    [discipline] = await db
+      .insert(disciplines)
+      .values({
+        name: disciplineName,
+        code: buildDisciplineCode(disciplineName),
+        examWeight: 1,
+        description: ''
+      })
+      .returning();
   }
 
-  const topicExists = discipline.topics.some(
-    (t) => t.name.toLowerCase() === topicName.toLowerCase()
-  );
+  let [topic] = await db
+    .select()
+    .from(topics)
+    .where(and(eq(topics.disciplineId, discipline.id), ilike(topics.name, topicName)))
+    .limit(1);
 
-  if (!topicExists) {
-    discipline.topics.push({
-      id: generateId('top'),
-      disciplineId: discipline.id,
-      name: topicName,
-      examWeight: 1
-    });
+  if (!topic) {
+    [topic] = await db
+      .insert(topics)
+      .values({
+        disciplineId: discipline.id,
+        name: topicName,
+        examWeight: 1
+      })
+      .returning();
   }
+
+  return {
+    disciplineId: discipline.id,
+    topicId: topic.id
+  };
 }

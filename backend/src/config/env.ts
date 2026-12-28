@@ -1,5 +1,9 @@
-import 'dotenv/config';
+import path from 'node:path';
+import dotenv from 'dotenv';
 import { z } from 'zod';
+
+dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -11,7 +15,15 @@ const envSchema = z.object({
     .default('simulabnb-dev-jwt-secret-change-in-production'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(10),
-  CORS_ORIGIN: z.string().default('http://localhost:3030,http://localhost:5173')
+  CORS_ORIGIN: z.string().default('http://localhost:3030,http://localhost:5173'),
+  RUN_MIGRATIONS_ON_STARTUP: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  SEED_INITIAL_DATA: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true')
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -1,24 +1,26 @@
 ---
 name: db-migration
-description: Criação e aplicação segura de migrações SQL no PostgreSQL externo/online (DATABASE_URL).
+description: Criação e aplicação segura de migrações SQL com Drizzle ORM no PostgreSQL externo/online (DATABASE_URL).
 ---
 
-# Skill: Migração de Banco de Dados (PostgreSQL Externo)
+# Skill: Migração de Banco de Dados (Drizzle ORM + PostgreSQL Externo)
 
 ## Princípios
 - O SimulaBNB **não** usa banco local no Docker Compose. Toda migração roda contra o PostgreSQL configurado em `DATABASE_URL`.
-- Toda migração deve ser **idempotente** (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, checagem de colunas antes de `ALTER TABLE`).
-- Nomeie arquivos em `backend/src/db/migrations/` com prefixo sequencial: `001_initial_schema.sql`, `002_add_simulados_indexes.sql`.
+- A fonte de verdade do schema é [schema.ts](file:///c:/Users/robso/Desktop/github/simulabnb/backend/src/db/schema.ts).
+- **Migrations versionadas e automáticas:** sempre gere arquivos SQL com `make db-generate` (`drizzle-kit generate`) em `backend/drizzle/` e versione-os no Git. No boot do backend (`backend/src/server.ts`), `runMigrations()` aplica automaticamente apenas as migrations pendentes via tabela `__drizzle_migrations`.
+- **Nunca use `drizzle-kit push` em produção** — apenas migrations versionadas com `migrate()`.
 
-## Entidades Principais
-- `users` (`id`, `name`, `email`, `password_hash`, `role`, `created_at`)
-- `disciplines` (`id`, `name`, `exam_weight`, `created_at`)
-- `topics` (`id`, `discipline_id`, `name`, `exam_weight`, `created_at`)
-- `questions` (`id`, `discipline_id`, `topic_id`, `banca`, `ano`, `enunciado`, `alternativa_a..e`, `gabarito`, `comentario`, `dificuldade`, `origem`, `created_at`)
-- `study_schedules` (`id`, `user_id`, `discipline_id`, `topic_id`, `day_of_week`, `planned_minutes`, `target_questions`, `review_type`, `completed`)
-- `mock_exams` & `mock_exam_answers` (`id`, `user_id`, `title`, `duration_minutes`, `started_at`, `finished_at`, `score`, respostas por questão)
+## Fluxo ao alterar o schema
+1. Edite as tabelas/índices em `backend/src/db/schema.ts`.
+2. Gere a migration SQL: `make db-generate`.
+3. Revise o arquivo `.sql` gerado em `backend/drizzle/` para confirmar que não há comandos destrutivos inesperados (`DROP TABLE`, `DROP COLUMN` sem backup).
+4. Teste localmente com `make db-migrate` (ou subindo o backend via `make dev-build`, que já aplica no boot).
+5. Garanta que `docker/backend.Dockerfile` continue copiando `backend/drizzle` para a imagem de produção.
 
-## Checklist antes de rodar em produção
-1. Testar a migração em um banco de homologação/branch externo.
-2. Confirmar que não há comandos destrutivos (`DROP TABLE`, `TRUNCATE`) sem backup explícito.
-3. Garantir índices nas colunas usadas nos filtros do Banco de Questões e agregações do Dashboard.
+## Entidades Principais (`backend/src/db/schema.ts`)
+- `users`: contas de estudo e credenciais com hash bcrypt.
+- `disciplines` e `topics`: estrutura curricular do edital BNB com `exam_weight`.
+- `questions`: banco de questões com índices em `banca`, `discipline_id`, `topic_id`, `origem` e `dificuldade`.
+- `study_schedules`: metas semanais/diárias e revisões espaçadas.
+- `mock_exams` e `answer_history`: simulados cronometrados e histórico completo de respostas para o Dashboard Analítico.

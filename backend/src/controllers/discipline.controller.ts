@@ -11,43 +11,58 @@ import {
   updateDiscipline
 } from '../services/discipline.service';
 
-export function listDisciplinesController(_req: Request, res: Response): void {
-  res.status(200).json({ items: listDisciplines() });
+export async function listDisciplinesController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const items = await listDisciplines();
+    res.status(200).json({ items });
+  } catch (error) {
+    next(error);
+  }
 }
 
-export function createDisciplineController(
+export async function createDisciplineController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const created = createDiscipline(req.body as CreateDisciplineInput);
+    const created = await createDiscipline(req.body as CreateDisciplineInput);
     res.status(201).json({ item: created });
   } catch (error) {
     next(error);
   }
 }
 
-export function updateDisciplineController(
+export async function updateDisciplineController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const updated = updateDiscipline(String(req.params.id), req.body as UpdateDisciplineInput);
+    const updated = await updateDiscipline(
+      String(req.params.id),
+      req.body as UpdateDisciplineInput
+    );
     res.status(200).json({ item: updated });
   } catch (error) {
     next(error);
   }
 }
 
-export function addTopicController(
+export async function addTopicController(
   req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   try {
-    const topic = addTopicToDiscipline(String(req.params.id), req.body as CreateTopicInput);
+    const topic = await addTopicToDiscipline(
+      String(req.params.id),
+      req.body as CreateTopicInput
+    );
     res.status(201).json({ item: topic });
   } catch (error) {
     next(error);
