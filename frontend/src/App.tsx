@@ -1,0 +1,35 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from '@/components/AppShell';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { DisciplinesPage } from '@/pages/DisciplinesPage';
+import { ImportQuestionsPage } from '@/pages/ImportQuestionsPage';
+import { LandingPage } from '@/pages/LandingPage';
+import { LoginPage } from '@/pages/LoginPage';
+import { MockExamsPage } from '@/pages/MockExamsPage';
+import { QuestionsPage } from '@/pages/QuestionsPage';
+import { SchedulePage } from '@/pages/SchedulePage';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+
+        <Route path="/app" element={<AppShell />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="questoes" element={<QuestionsPage />} />
+          <Route path="importar" element={<ImportQuestionsPage />} />
+          <Route path="disciplinas" element={<DisciplinesPage />} />
+          <Route path="cronograma" element={<SchedulePage />} />
+          <Route path="simulados" element={<MockExamsPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;

@@ -1,0 +1,29 @@
+services:
+  backend:
+    image: ghcr.io/robson-carvalho/simulabnb-backend:latest
+    restart: unless-stopped
+    expose:
+      - "4040"
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-4040}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      SALT_ROUNDS: ${SALT_ROUNDS:-10}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${PORT:-4040}/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    image: ghcr.io/robson-carvalho/simulabnb-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"

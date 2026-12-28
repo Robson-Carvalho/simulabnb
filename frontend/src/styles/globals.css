@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bnb-primary: #a6193c;
+  --bnb-primary-hover: #8a1431;
+  --bnb-primary-soft: #f9ebee;
+  --bnb-accent: #e87722;
+  --bnb-accent-hover: #cf6516;
+  --bnb-bg: #f8f9fa;
+  --bnb-surface: #ffffff;
+  --bnb-border: #e2e8f0;
+  --bnb-text: #111827;
+  --bnb-muted: #4b5563;
+  --bnb-success: #15803d;
+  --bnb-error: #b91c1c;
+  --bnb-warning: #b45309;
+}
+
+@layer base {
+  * {
+    border-color: var(--bnb-border);
+  }
+
+  body {
+    background-color: var(--bnb-bg);
+    color: var(--bnb-text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
