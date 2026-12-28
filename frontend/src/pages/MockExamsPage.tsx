@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock, Play, RotateCcw, Scissors, Send, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { QuestionStatement } from '@/components/QuestionStatement';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateFeedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -344,9 +345,7 @@ export function MockExamsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-4 pt-5">
-                  <p className="max-w-3xl whitespace-pre-line text-[15.5px] leading-[1.7] text-[#111827]">
-                    {question.enunciado}
-                  </p>
+                  <QuestionStatement text={question.enunciado} />
 
                   <div className="max-w-3xl space-y-2">
                     {getExamQuestionChoices(question).map(({ code: letter, text }) => {

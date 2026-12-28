@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { QuestionStatement } from '@/components/QuestionStatement';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateFeedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -456,9 +457,7 @@ export function QuestionsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-5 pt-5">
-                  <p className="max-w-3xl whitespace-pre-line text-[15.5px] leading-[1.7] text-[#111827]">
-                    {question.enunciado}
-                  </p>
+                  <QuestionStatement text={question.enunciado} />
 
                   <div className="max-w-3xl space-y-2">
                     {getQuestionChoices(question).map(({ code: letter, text }) => {
