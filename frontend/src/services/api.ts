@@ -15,6 +15,7 @@ import type {
   ScheduleItem,
   ScheduleResponse,
   SpreadsheetPreviewResult,
+  TipoQuestao,
   Topic,
   UserProfile
 } from '@/types';
@@ -58,8 +59,14 @@ export function updateStoredUser(user: AuthUser): void {
 }
 
 export function clearAuthSession(): void {
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  localStorage.removeItem(USER_STORAGE_KEY);
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(USER_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -141,7 +148,6 @@ export const api = {
       deletedAnswers: number;
       deletedMockExams: number;
       deletedSchedules: number;
-      deletedQuestions: number;
     }>('/profile/reset-data', {
       method: 'POST'
     });
@@ -156,6 +162,15 @@ export const api = {
   // Disciplines & Topics
   listDisciplines() {
     return request<{ items: Discipline[] }>('/disciplines');
+  },
+  applyAnalistaEdital() {
+    return request<{
+      disciplinesSynced: number;
+      topicsSynced: number;
+      removedUnusedDisciplines: number;
+    }>('/disciplines/apply-edital', {
+      method: 'POST'
+    });
   },
   createDiscipline(input: { name: string; code?: string; examWeight: number; description?: string }) {
     return request<{ item: Discipline }>('/disciplines', {
@@ -177,6 +192,7 @@ export const api = {
     assunto?: string;
     origem?: OrigemQuestao | '';
     dificuldade?: Dificuldade | '';
+    tipo?: TipoQuestao | '';
     search?: string;
     page?: number;
     limit?: number;
@@ -226,6 +242,24 @@ export const api = {
     return request<{ importedCount: number; items: Question[] }>('/questions/import/confirm', {
       method: 'POST',
       body: JSON.stringify({ rows })
+    });
+  },
+  importBnbFgvPack() {
+    return request<{
+      importedCount: number;
+      skippedDuplicates: number;
+      totalInPack: number;
+    }>('/questions/import/bnb-fgv-pack', {
+      method: 'POST'
+    });
+  },
+  importBnb2022Exam() {
+    return request<{
+      importedCount: number;
+      skippedDuplicates: number;
+      totalInPack: number;
+    }>('/questions/import/bnb-2022-exam', {
+      method: 'POST'
     });
   },
 

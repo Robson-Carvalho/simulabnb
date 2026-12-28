@@ -4,6 +4,8 @@ import {
   answerQuestionController,
   confirmImportController,
   createQuestionController,
+  importBnb2022ExamController,
+  importBnbFgvPackController,
   listQuestionsController,
   previewImportController
 } from '../controllers/question.controller';
@@ -36,5 +38,7 @@ router.post(
   validateRequest({ body: confirmImportSchema }),
   confirmImportController
 );
+router.post('/import/bnb-fgv-pack', importBnbFgvPackController);
+router.post('/import/bnb-2022-exam', importBnb2022ExamController);
 
 export default router;

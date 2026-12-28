@@ -10,6 +10,8 @@ import {
   answerQuestion,
   confirmSpreadsheetImport,
   createQuestion,
+  importBnb2022CompleteExam,
+  importBnbFgvAnalistaPack,
   listQuestions,
   previewSpreadsheetImport
 } from '../services/question.service';
@@ -83,6 +85,32 @@ export async function confirmImportController(
   try {
     const { rows } = req.body as { rows: QuestionImportRow[] };
     const result = await confirmSpreadsheetImport(rows);
+    res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function importBnbFgvPackController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await importBnbFgvAnalistaPack();
+    res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function importBnb2022ExamController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await importBnb2022CompleteExam();
     res.status(201).json(result);
   } catch (error) {
     next(error);

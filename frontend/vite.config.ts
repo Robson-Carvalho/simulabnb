@@ -2,6 +2,9 @@ import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+const proxyTarget = process.env.VITE_PROXY_TARGET || 'http://localhost:4040';
+const usePolling = process.env.CHOKIDAR_USEPOLLING === 'true';
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -10,10 +13,15 @@ export default defineConfig({
     }
   },
   server: {
+    host: '0.0.0.0',
     port: 5173,
+    watch: {
+      usePolling,
+      interval: 300
+    },
     proxy: {
       '/api': {
-        target: 'http://localhost:4040',
+        target: proxyTarget,
         changeOrigin: true
       }
     }

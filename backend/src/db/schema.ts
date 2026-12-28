@@ -20,7 +20,7 @@ export const users = pgTable('users', {
   role: varchar('role', { length: 20 }).notNull().default('student'),
   targetRole: varchar('target_role', { length: 120 })
     .notNull()
-    .default('Analista Bancário — BNB FGV 2027'),
+    .default('Especialista Técnico — Analista de Sistemas (BNB FGV 2027)'),
   examDate: varchar('exam_date', { length: 20 }),
   dailyHoursGoal: real('daily_hours_goal').notNull().default(3),
   weeklyQuestionsGoal: integer('weekly_questions_goal').notNull().default(150),
@@ -79,6 +79,7 @@ export const questions = pgTable(
     comentario: text('comentario').notNull().default(''),
     dificuldade: varchar('dificuldade', { length: 20 }).notNull(),
     origem: varchar('origem', { length: 20 }).notNull(),
+    tipo: varchar('tipo', { length: 20 }).notNull().default('MULTIPLA_ESCOLHA'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
   },
   (table) => [

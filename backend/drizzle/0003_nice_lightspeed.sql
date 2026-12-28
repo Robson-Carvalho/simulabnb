@@ -1,0 +1,1 @@
+ALTER TABLE "questions" ADD COLUMN "tipo" varchar(20) DEFAULT 'MULTIPLA_ESCOLHA' NOT NULL;

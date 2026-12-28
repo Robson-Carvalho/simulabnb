@@ -2,12 +2,17 @@ import bcrypt from 'bcryptjs';
 import { count } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '../config/database';
 import { env } from '../config/env';
-import { disciplines, topics, users } from './schema';
+import {
+  importBnb2022CompleteExam,
+  importBnbFgvAnalistaPack
+} from '../services/question.service';
+import { BNB_ANALISTA_DEV_SYLLABUS } from './bnbSyllabus';
+import { disciplines, questions, topics, users } from './schema';
 
 /**
- * Popula apenas a estrutura curricular oficial do edital BNB (disciplinas e assuntos)
- * quando o banco estiver vazio. Nunca insere questoes, respostas, simulados ou
- * historicos ficticios que o candidato nao realizou.
+ * Popula a estrutura curricular oficial do Edital BNB (Especialista Tecnico - Analista de Sistemas)
+ * e, se o banco de questoes estiver vazio, importa as 120 questoes reais da prova BNB 2022
+ * + 25 questoes padrao FGV. NUNCA insere respostas, simulados realizados ou historico ficticio.
  */
 export async function seedInitialDataIfEmpty(): Promise<void> {
   if (!isDatabaseConfigured() || !env.SEED_INITIAL_DATA) {
@@ -22,11 +27,11 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
     await db
       .insert(users)
       .values({
-        name: 'Candidato BNB',
+        name: 'Candidato BNB TI',
         email: 'estudante@simulabnb.com.br',
         passwordHash,
         role: 'student',
-        targetRole: 'Analista Bancário — BNB FGV 2027',
+        targetRole: 'Especialista Técnico — Analista de Sistemas (BNB FGV 2027)',
         dailyHoursGoal: 3,
         weeklyQuestionsGoal: 150,
         targetAccuracy: 80
@@ -35,78 +40,38 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
   }
 
   const [{ value: disciplineCount }] = await db.select({ value: count() }).from(disciplines);
-  if (disciplineCount > 0) {
-    return;
+  if (disciplineCount === 0) {
+    console.log('[Seed] Populando edital BNB — Especialista Técnico: Analista de Sistemas...');
+    for (const item of BNB_ANALISTA_DEV_SYLLABUS) {
+      const [inserted] = await db
+        .insert(disciplines)
+        .values({
+          name: item.name,
+          code: item.code,
+          examWeight: item.examWeight,
+          description: item.description
+        })
+        .returning();
+
+      if (item.topics.length > 0) {
+        await db.insert(topics).values(
+          item.topics.map((t) => ({
+            disciplineId: inserted.id,
+            name: t.name,
+            examWeight: t.examWeight
+          }))
+        );
+      }
+    }
   }
 
-  console.log('[Seed] Populando estrutura curricular oficial BNB (FGV 2027)...');
-
-  const insertedDisciplines = await db
-    .insert(disciplines)
-    .values([
-      {
-        name: 'Conhecimentos Bancários',
-        code: 'CB',
-        examWeight: 3.0,
-        description:
-          'Sistema Financeiro Nacional, BNB, FNE, produtos bancários, lavagem de dinheiro e compliance.'
-      },
-      {
-        name: 'Língua Portuguesa',
-        code: 'LP',
-        examWeight: 2.0,
-        description:
-          'Interpretação de texto padrão FGV, reescrita, coesão, coerência e morfossintaxe.'
-      },
-      {
-        name: 'Matemática Financeira',
-        code: 'MF',
-        examWeight: 2.0,
-        description:
-          'Juros simples e compostos, taxas equivalentes, sistemas SAC e Price, descontos.'
-      },
-      {
-        name: 'Raciocínio Lógico-Matemático',
-        code: 'RLM',
-        examWeight: 1.5,
-        description: 'Proposições, equivalências lógicas, combinatória e probabilidade.'
-      },
-      {
-        name: 'Informática e Transformação Digital',
-        code: 'INFO',
-        examWeight: 1.5,
-        description: 'Segurança da informação, Open Finance, Pix, nuvem e planilhas eletrônicas.'
-      }
-    ])
-    .returning();
-
-  const discByName = new Map(insertedDisciplines.map((d) => [d.name, d]));
-
-  const cb = discByName.get('Conhecimentos Bancários')!;
-  const lp = discByName.get('Língua Portuguesa')!;
-  const mf = discByName.get('Matemática Financeira')!;
-  const rlm = discByName.get('Raciocínio Lógico-Matemático')!;
-  const info = discByName.get('Informática e Transformação Digital')!;
-
-  await db.insert(topics).values([
-    { disciplineId: cb.id, name: 'Sistema Financeiro Nacional (CMN, Bacen, CVM)', examWeight: 3.0 },
-    { disciplineId: cb.id, name: 'Banco do Nordeste e FNE', examWeight: 3.5 },
-    { disciplineId: cb.id, name: 'Prevenção à Lavagem de Dinheiro (PLD/FT)', examWeight: 2.5 },
-    {
-      disciplineId: cb.id,
-      name: 'Garantias do SFN (Aval, Fiança, Hipoteca, Alienação)',
-      examWeight: 2.0
-    },
-    { disciplineId: lp.id, name: 'Interpretação e Inferência Textual FGV', examWeight: 2.5 },
-    { disciplineId: lp.id, name: 'Reescrita e Equivalência Semântica', examWeight: 2.0 },
-    { disciplineId: lp.id, name: 'Pontuação e Sintaxe do Período Composto', examWeight: 1.5 },
-    { disciplineId: mf.id, name: 'Juros Compostos e Taxas Equivalentes', examWeight: 2.5 },
-    { disciplineId: mf.id, name: 'Sistemas de Amortização (SAC e Price)', examWeight: 2.0 },
-    { disciplineId: rlm.id, name: 'Equivalências e Negações Lógicas', examWeight: 1.5 },
-    { disciplineId: rlm.id, name: 'Probabilidade e Análise Combinatória', examWeight: 1.5 },
-    { disciplineId: info.id, name: 'Segurança da Informação e Engenharia Social', examWeight: 1.5 },
-    { disciplineId: info.id, name: 'Open Finance, Pix e Bancos Digitais', examWeight: 2.0 }
-  ]);
-
-  console.log('[Seed] Estrutura curricular BNB pronta (sem dados fictícios de estudo).');
+  const [{ value: questionCount }] = await db.select({ value: count() }).from(questions);
+  if (questionCount === 0) {
+    console.log('[Seed] Populando banco de questoes com a prova completa BNB 2022 (120 itens) + 25 FGV...');
+    const exam2022 = await importBnb2022CompleteExam();
+    const fgvPack = await importBnbFgvAnalistaPack();
+    console.log(
+      `[Seed] ${exam2022.importedCount} questoes reais BNB 2022 + ${fgvPack.importedCount} questoes padrao FGV importadas (0 respostas/simulados ficticios).`
+    );
+  }
 }

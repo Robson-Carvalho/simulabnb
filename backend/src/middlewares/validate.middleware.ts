@@ -1,12 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { AnyZodObject, ZodEffects } from 'zod';
-
-type ZodSchemaLike = AnyZodObject | ZodEffects<AnyZodObject>;
+import type { ZodTypeAny } from 'zod';
 
 interface ValidationSchemas {
-  body?: ZodSchemaLike;
-  query?: ZodSchemaLike;
-  params?: ZodSchemaLike;
+  body?: ZodTypeAny;
+  query?: ZodTypeAny;
+  params?: ZodTypeAny;
 }
 
 export function validateRequest(schemas: ValidationSchemas) {

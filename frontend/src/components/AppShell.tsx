@@ -92,11 +92,13 @@ export function AppShell() {
 
   function handleLogout() {
     clearAuthSession();
-    navigate('/login');
+    setProfile(null);
+    setMobileOpen(false);
+    navigate('/login', { replace: true });
   }
 
-  const displayName = profile?.name ?? storedUser?.name ?? 'Candidato BNB';
-  const displayRole = profile?.targetRole ?? 'BNB — Banca FGV 2027';
+  const displayName = profile?.name ?? storedUser?.name ?? 'Candidato BNB TI';
+  const displayRole = profile?.targetRole ?? 'Especialista Técnico — Analista de Sistemas';
   const daysLeft = computeDaysUntil(profile?.examDate ?? null);
   const currentPageTitle = ROUTE_TITLES[location.pathname] ?? 'SimulaBNB';
 
@@ -137,7 +139,7 @@ export function AppShell() {
             <div className="min-w-0 leading-tight">
               <p className="text-[15px] font-bold tracking-tight text-[#111827]">SimulaBNB</p>
               <p className="truncate text-[11px] font-medium text-[#4B5563]">
-                Plataforma FGV 2027
+                Analista de Sistemas · FGV
               </p>
             </div>
           </div>

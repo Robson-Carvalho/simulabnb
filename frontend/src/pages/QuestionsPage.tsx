@@ -1,5 +1,7 @@
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileSpreadsheet,
   Filter,
   Plus,
@@ -24,10 +26,40 @@ import type {
   Discipline,
   Gabarito,
   OrigemQuestao,
-  Question
+  Question,
+  TipoQuestao
 } from '@/types';
 
 const OPTION_KEYS: Gabarito[] = ['A', 'B', 'C', 'D', 'E'];
+
+function isCertoErrado(question: Question): boolean {
+  return (
+    question.tipo === 'CERTO_ERRADO' ||
+    (!question.alternativa_c?.trim() &&
+      !question.alternativa_d?.trim() &&
+      !question.alternativa_e?.trim())
+  );
+}
+
+function getQuestionChoices(question: Question): Array<{ code: Gabarito; text: string }> {
+  if (isCertoErrado(question)) {
+    return [
+      { code: 'C', text: 'Certo' },
+      { code: 'E', text: 'Errado' }
+    ];
+  }
+  return OPTION_KEYS.map((letter) => ({
+    code: letter,
+    text: question[`alternativa_${letter.toLowerCase()}` as keyof Question] as string
+  }));
+}
+
+function formatOptionLabel(question: Question, option: string): string {
+  if (!isCertoErrado(question)) return option;
+  if (option === 'C') return 'Certo (C)';
+  if (option === 'E') return 'Errado (E)';
+  return option;
+}
 
 interface AnswerFeedback {
   selectedOption: Gabarito;
@@ -41,6 +73,8 @@ export function QuestionsPage() {
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +89,9 @@ export function QuestionsPage() {
   const [dificuldade, setDificuldade] = useState<Dificuldade | ''>(
     (searchParams.get('dificuldade') as Dificuldade | '') ?? ''
   );
+  const [tipo, setTipo] = useState<TipoQuestao | ''>(
+    (searchParams.get('tipo') as TipoQuestao | '') ?? ''
+  );
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
 
   // Answering + Scissors elimination state
@@ -67,7 +104,7 @@ export function QuestionsPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [formState, setFormState] = useState({
-    disciplina: 'Conhecimentos Bancários',
+    disciplina: 'Arquitetura de Software e DevOps',
     assunto: '',
     banca: 'FGV' as Banca,
     ano: 2026,
@@ -88,18 +125,29 @@ export function QuestionsPage() {
     setError(null);
     try {
       const [qRes, dRes] = await Promise.all([
-        api.listQuestions({ banca, disciplina, assunto, origem, dificuldade, search, limit: 30 }),
+        api.listQuestions({
+          banca,
+          disciplina,
+          assunto,
+          origem,
+          dificuldade,
+          tipo,
+          search,
+          page,
+          limit: 20
+        }),
         api.listDisciplines()
       ]);
       setQuestions(qRes.items);
       setTotalQuestions(qRes.total);
+      setTotalPages(qRes.totalPages);
       setDisciplines(dRes.items);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro ao carregar banco de questoes.');
     } finally {
       setLoading(false);
     }
-  }, [banca, disciplina, assunto, origem, dificuldade, search]);
+  }, [banca, disciplina, assunto, origem, dificuldade, tipo, search, page]);
 
   useEffect(() => {
     void loadData();
@@ -178,12 +226,14 @@ export function QuestionsPage() {
     setAssunto('');
     setOrigem('');
     setDificuldade('');
+    setTipo('');
     setSearch('');
+    setPage(1);
     setSearchParams({});
   }
 
   const hasActiveFilters = Boolean(
-    banca || disciplina || assunto || origem || dificuldade || search
+    banca || disciplina || assunto || origem || dificuldade || tipo || search
   );
 
   return (
@@ -236,22 +286,31 @@ export function QuestionsPage() {
             </div>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
             <div className="relative lg:col-span-2">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#4B5563]" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Buscar por palavra-chave no enunciado..."
                 className="pl-8"
               />
             </div>
 
-            <Select value={banca} onChange={(e) => setBanca(e.target.value)}>
+            <Select
+              value={banca}
+              onChange={(e) => {
+                setBanca(e.target.value);
+                setPage(1);
+              }}
+            >
               <option value="">Todas as bancas</option>
               <option value="FGV">FGV</option>
+              <option value="Cebraspe">Cebraspe (BNB 2022)</option>
               <option value="Cesgranrio">Cesgranrio</option>
-              <option value="Cebraspe">Cebraspe</option>
               <option value="FCC">FCC</option>
             </Select>
 
@@ -260,6 +319,7 @@ export function QuestionsPage() {
               onChange={(e) => {
                 setDisciplina(e.target.value);
                 setAssunto('');
+                setPage(1);
               }}
             >
               <option value="">Todas as disciplinas</option>
@@ -271,8 +331,23 @@ export function QuestionsPage() {
             </Select>
 
             <Select
+              value={tipo}
+              onChange={(e) => {
+                setTipo(e.target.value as TipoQuestao | '');
+                setPage(1);
+              }}
+            >
+              <option value="">Todos os tipos</option>
+              <option value="MULTIPLA_ESCOLHA">Múltipla Escolha (A–E)</option>
+              <option value="CERTO_ERRADO">Certo / Errado (C/E)</option>
+            </Select>
+
+            <Select
               value={origem}
-              onChange={(e) => setOrigem(e.target.value as OrigemQuestao | '')}
+              onChange={(e) => {
+                setOrigem(e.target.value as OrigemQuestao | '');
+                setPage(1);
+              }}
             >
               <option value="">Todas as origens</option>
               <option value="REAL">Real (Prova)</option>
@@ -281,7 +356,10 @@ export function QuestionsPage() {
 
             <Select
               value={dificuldade}
-              onChange={(e) => setDificuldade(e.target.value as Dificuldade | '')}
+              onChange={(e) => {
+                setDificuldade(e.target.value as Dificuldade | '');
+                setPage(1);
+              }}
             >
               <option value="">Todas as dificuldades</option>
               <option value="FACIL">Fácil</option>
@@ -366,6 +444,9 @@ export function QuestionsPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      <Badge variant="neutral">
+                        {isCertoErrado(question) ? 'Certo / Errado' : 'Múltipla Escolha'}
+                      </Badge>
                       <Badge variant={question.origem === 'REAL' ? 'neutral' : 'accent'}>
                         {question.origem === 'REAL' ? 'Real' : 'Inédita'}
                       </Badge>
@@ -380,10 +461,7 @@ export function QuestionsPage() {
                   </p>
 
                   <div className="max-w-3xl space-y-2">
-                    {OPTION_KEYS.map((letter) => {
-                      const text = question[
-                        `alternativa_${letter.toLowerCase()}` as keyof Question
-                      ] as string;
+                    {getQuestionChoices(question).map(({ code: letter, text }) => {
                       const isSelected = selected === letter;
                       const isEliminated = eliminated.includes(letter);
                       const isCorrectOption = feedback?.correctOption === letter;
@@ -500,15 +578,17 @@ export function QuestionsPage() {
                           <>
                             <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
                             <span className="text-[#15803D]">
-                              Acertou! Gabarito oficial: {feedback.correctOption}
+                              Acertou! Gabarito oficial:{' '}
+                              {formatOptionLabel(question, feedback.correctOption)}
                             </span>
                           </>
                         ) : (
                           <>
                             <XCircle className="h-4 w-4 text-[#B91C1C]" />
                             <span className="text-[#B91C1C]">
-                              Você marcou {feedback.selectedOption} — Gabarito oficial:{' '}
-                              {feedback.correctOption}
+                              Você marcou {formatOptionLabel(question, feedback.selectedOption)} —
+                              Gabarito oficial:{' '}
+                              {formatOptionLabel(question, feedback.correctOption)}
                             </span>
                           </>
                         )}
@@ -529,6 +609,42 @@ export function QuestionsPage() {
               </Card>
             );
           })}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-4 py-3">
+              <p className="tabular-nums text-xs text-[#4B5563]">
+                Página <strong className="text-[#111827]">{page}</strong> de{' '}
+                <strong className="text-[#111827]">{totalPages}</strong> ({totalQuestions} questões)
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => {
+                    setPage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Anterior
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => {
+                    setPage((p) => Math.min(totalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  Próxima
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

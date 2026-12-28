@@ -9,9 +9,38 @@ import { Input, Select } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/components/ui/utils';
 import { api, ApiError } from '@/services/api';
-import type { Discipline, Gabarito, MockExam, MockExamDetail, MockExamResult } from '@/types';
+import type {
+  Discipline,
+  Gabarito,
+  MockExam,
+  MockExamDetail,
+  MockExamQuestion,
+  MockExamResult
+} from '@/types';
 
 const OPTIONS: Gabarito[] = ['A', 'B', 'C', 'D', 'E'];
+
+function isExamQuestionCertoErrado(question: MockExamQuestion): boolean {
+  return (
+    question.tipo === 'CERTO_ERRADO' ||
+    (!question.alternativa_c?.trim() &&
+      !question.alternativa_d?.trim() &&
+      !question.alternativa_e?.trim())
+  );
+}
+
+function getExamQuestionChoices(question: MockExamQuestion): Array<{ code: Gabarito; text: string }> {
+  if (isExamQuestionCertoErrado(question)) {
+    return [
+      { code: 'C', text: 'Certo' },
+      { code: 'E', text: 'Errado' }
+    ];
+  }
+  return OPTIONS.map((letter) => ({
+    code: letter,
+    text: question[`alternativa_${letter.toLowerCase()}` as keyof MockExamQuestion] as string
+  }));
+}
 
 function formatTimer(seconds: number): string {
   const hrs = Math.floor(seconds / 3600);
@@ -28,7 +57,7 @@ export function MockExamsPage() {
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [title, setTitle] = useState('Simulado BNB — Padrão FGV');
+  const [title, setTitle] = useState('Simulado BNB Analista de Sistemas — FGV');
   const [banca, setBanca] = useState('');
   const [disciplineName, setDisciplineName] = useState('');
   const [questionCount, setQuestionCount] = useState('10');
@@ -320,10 +349,7 @@ export function MockExamsPage() {
                   </p>
 
                   <div className="max-w-3xl space-y-2">
-                    {OPTIONS.map((letter) => {
-                      const text = question[
-                        `alternativa_${letter.toLowerCase()}` as keyof typeof question
-                      ] as string;
+                    {getExamQuestionChoices(question).map(({ code: letter, text }) => {
                       const selected = answers[question.id] === letter;
                       const isEliminated = eliminated.includes(letter);
 
@@ -490,7 +516,8 @@ export function MockExamsPage() {
               <label className="mb-1 block text-xs font-medium">Banca</label>
               <Select value={banca} onChange={(e) => setBanca(e.target.value)}>
                 <option value="">Todas as bancas</option>
-                <option value="FGV">Somente FGV</option>
+                <option value="Cebraspe">Cebraspe (Prova BNB 2022 — 120 itens)</option>
+                <option value="FGV">Somente FGV (Múltipla Escolha)</option>
                 <option value="Cesgranrio">Somente Cesgranrio</option>
               </Select>
             </div>

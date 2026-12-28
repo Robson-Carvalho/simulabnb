@@ -6,6 +6,7 @@ import type {
 } from '../schemas/discipline.schema';
 import {
   addTopicToDiscipline,
+  applyBnbAnalistaSyllabus,
   createDiscipline,
   listDisciplines,
   updateDiscipline
@@ -64,6 +65,19 @@ export async function addTopicController(
       req.body as CreateTopicInput
     );
     res.status(201).json({ item: topic });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function applyEditalController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await applyBnbAnalistaSyllabus(true);
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }

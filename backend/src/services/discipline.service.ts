@@ -1,5 +1,6 @@
 import { and, asc, count, eq, ilike } from 'drizzle-orm';
 import { getDb, type AppDatabase } from '../config/database';
+import { BNB_ANALISTA_DEV_SYLLABUS } from '../db/bnbSyllabus';
 import { disciplines, questions, topics } from '../db/schema';
 import { AppError } from '../middlewares/error.middleware';
 import type {
@@ -248,4 +249,96 @@ export async function ensureDisciplineAndTopic(
     disciplineId: discipline.id,
     topicId: topic.id
   };
+}
+
+export async function applyBnbAnalistaSyllabus(removeUnusedLegacy = true): Promise<{
+  disciplinesSynced: number;
+  topicsSynced: number;
+  removedUnusedDisciplines: number;
+}> {
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    let disciplinesSynced = 0;
+    let topicsSynced = 0;
+
+    const officialNames = new Set(
+      BNB_ANALISTA_DEV_SYLLABUS.map((item) => item.name.toLowerCase())
+    );
+
+    for (const def of BNB_ANALISTA_DEV_SYLLABUS) {
+      let [existingDisc] = await tx
+        .select()
+        .from(disciplines)
+        .where(ilike(disciplines.name, def.name))
+        .limit(1);
+
+      if (!existingDisc) {
+        [existingDisc] = await tx
+          .insert(disciplines)
+          .values({
+            name: def.name,
+            code: def.code,
+            examWeight: def.examWeight,
+            description: def.description
+          })
+          .returning();
+      } else {
+        [existingDisc] = await tx
+          .update(disciplines)
+          .set({
+            code: def.code,
+            examWeight: def.examWeight,
+            description: def.description
+          })
+          .where(eq(disciplines.id, existingDisc.id))
+          .returning();
+      }
+      disciplinesSynced += 1;
+
+      for (const topicDef of def.topics) {
+        const [existingTopic] = await tx
+          .select({ id: topics.id })
+          .from(topics)
+          .where(and(eq(topics.disciplineId, existingDisc.id), ilike(topics.name, topicDef.name)))
+          .limit(1);
+
+        if (!existingTopic) {
+          await tx.insert(topics).values({
+            disciplineId: existingDisc.id,
+            name: topicDef.name,
+            examWeight: topicDef.examWeight
+          });
+        } else {
+          await tx
+            .update(topics)
+            .set({ examWeight: topicDef.examWeight })
+            .where(eq(topics.id, existingTopic.id));
+        }
+        topicsSynced += 1;
+      }
+    }
+
+    let removedUnusedDisciplines = 0;
+    if (removeUnusedLegacy) {
+      const allDiscs = await tx.select().from(disciplines);
+      for (const disc of allDiscs) {
+        if (officialNames.has(disc.name.toLowerCase())) continue;
+        const [{ total }] = await tx
+          .select({ total: count() })
+          .from(questions)
+          .where(eq(questions.disciplineId, disc.id));
+        if (total === 0) {
+          await tx.delete(disciplines).where(eq(disciplines.id, disc.id));
+          removedUnusedDisciplines += 1;
+        }
+      }
+    }
+
+    return {
+      disciplinesSynced,
+      topicsSynced,
+      removedUnusedDisciplines
+    };
+  });
 }

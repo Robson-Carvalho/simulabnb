@@ -1,5 +1,6 @@
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, PackagePlus, Upload } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,15 +9,54 @@ import type { SpreadsheetPreviewResult } from '@/types';
 
 const CSV_TEMPLATE = [
   'disciplina,assunto,banca,ano,enunciado,alternativa_a,alternativa_b,alternativa_c,alternativa_d,alternativa_e,gabarito,comentario,dificuldade,origem',
-  '"Conhecimentos Bancários","Banco do Nordeste e FNE","FGV",2026,"Qual fundo constitucional de financiamento é administrado pelo Banco do Nordeste?","FCO","FNO","FNE","FGTS","FAT","C","O FNE é o Fundo Constitucional de Financiamento do Nordeste, administrado pelo BNB.","FACIL","INEDITA"'
+  '"Arquitetura de Software e DevOps","MVC, N Camadas, Microsserviços e Arquitetura Orientada a Eventos","FGV",2026,"No padrão arquitetural MVC, qual componente é responsável por receber as requisições do usuário, coordenar as regras de negócio e selecionar a resposta adequada?","Model","View","Controller","Entity","Repository","C","No padrão MVC, o Controller recebe e trata a requisição de entrada, aciona o Model e encaminha os dados à View.","FACIL","INEDITA"'
 ].join('\n');
 
 export function ImportQuestionsPage() {
   const [preview, setPreview] = useState<SpreadsheetPreviewResult | null>(null);
   const [uploading, setUploading] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [loadingPack, setLoadingPack] = useState(false);
+  const [loadingExam2022, setLoadingExam2022] = useState(false);
+  const [packResult, setPackResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importedCount, setImportedCount] = useState<number | null>(null);
+
+  async function handleImportBnb2022Exam() {
+    setLoadingExam2022(true);
+    setError(null);
+    setPackResult(null);
+    try {
+      const res = await api.importBnb2022Exam();
+      setPackResult(
+        res.importedCount > 0
+          ? `Prova completa BNB 2022 importada: ${res.importedCount} questão(ões) reais adicionadas ao banco.${res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} já estavam cadastradas)` : ''}`
+          : `Todas as ${res.totalInPack} questões reais da prova BNB 2022 já estão cadastradas no seu banco.`
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Erro ao importar prova BNB 2022.');
+    } finally {
+      setLoadingExam2022(false);
+    }
+  }
+
+  async function handleImportFgvPack() {
+    setLoadingPack(true);
+    setError(null);
+    setPackResult(null);
+    try {
+      const res = await api.importBnbFgvPack();
+      setPackResult(
+        res.importedCount > 0
+          ? `${res.importedCount} questão(ões) no padrão FGV (Analista de Sistemas BNB) importada(s) com sucesso.${res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} já existiam no banco)` : ''}`
+          : `Todas as ${res.totalInPack} questões do pacote base já estão cadastradas no seu banco.`
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Erro ao carregar pacote base FGV.');
+    } finally {
+      setLoadingPack(false);
+    }
+  }
 
   function handleDownloadTemplate() {
     const blob = new Blob([CSV_TEMPLATE], { type: 'text/csv;charset=utf-8;' });
@@ -80,6 +120,71 @@ export function ImportQuestionsPage() {
           Baixar Modelo CSV
         </Button>
       </div>
+
+      {/* Pacotes Oficiais BNB Analista de Sistemas */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-[#A6193C]/30 bg-white">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackagePlus className="h-4 w-4 text-[#A6193C]" />
+              Último Concurso BNB 2022 — Prova Completa (120 itens)
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Todas as <strong>120 questões reais</strong> (Itens 001 a 120) da prova oficial{' '}
+              <em>Especialista Técnico — Analista de Sistemas (Desenvolvimento de Sistemas)</em>{' '}
+              no formato Cebraspe (Certo/Errado), com textos de apoio, códigos, tabela SQL e
+              comentários.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <Button
+              size="sm"
+              onClick={() => void handleImportBnb2022Exam()}
+              disabled={loadingExam2022}
+            >
+              <PackagePlus className="h-4 w-4" />
+              {loadingExam2022 ? 'Importando 120 questões...' : 'Carregar 120 Questões BNB 2022'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="border-[#E2E8F0] bg-white">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackagePlus className="h-4 w-4 text-[#E87722]" />
+              Pacote Padrão FGV — Analista de Sistemas (25 questões A–E)
+            </CardTitle>
+            <CardDescription className="mt-1">
+              25 questões inéditas de múltipla escolha (A–E) no perfil da banca <strong>FGV</strong>{' '}
+              cobrindo as 8 disciplinas do edital de Analista de Sistemas (Desenvolvimento). Não
+              insere nenhuma resposta ou simulado falso no seu histórico.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void handleImportFgvPack()}
+              disabled={loadingPack}
+            >
+              <PackagePlus className="h-4 w-4" />
+              {loadingPack ? 'Importando...' : 'Carregar 25 Questões Padrão FGV'}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {packResult && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#15803D]/30 bg-[#F0FDF4] px-4 py-3 text-xs font-medium text-[#15803D]">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {packResult}
+          </span>
+          <Link to="/app/questoes" className="font-semibold underline">
+            Abrir Banco de Questões
+          </Link>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

@@ -56,7 +56,9 @@ export function LandingPage() {
             </span>
             <div>
               <p className="text-sm font-bold tracking-tight text-[#111827]">SimulaBNB</p>
-              <p className="text-[11px] text-[#4B5563]">Preparação Banco do Nordeste · FGV 2027</p>
+              <p className="text-[11px] text-[#4B5563]">
+                Especialista Técnico — Analista de Sistemas · FGV 2027
+              </p>
             </div>
           </div>
 
@@ -82,7 +84,7 @@ export function LandingPage() {
           <div className="lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded border border-[#A6193C]/20 bg-[#F9EBEE] px-2.5 py-1 text-xs font-medium text-[#A6193C]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#A6193C]" />
-              Edital Banco do Nordeste · Banca FGV 2027
+              BNB Especialista Técnico — Analista de Sistemas · FGV 2027
             </div>
 
             <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight text-[#111827] sm:text-4xl">
@@ -133,34 +135,35 @@ export function LandingPage() {
                   <span className="rounded bg-[#F9EBEE] px-1.5 py-0.5 font-semibold text-[#A6193C]">
                     FGV
                   </span>
-                  <span>Conhecimentos Bancários · FNE</span>
+                  <span>Arquitetura de Software · EDA &amp; MVC</span>
                 </div>
                 <span className="font-mono text-xs text-[#4B5563]">Modo Prova</span>
               </div>
 
               <div className="space-y-4 p-5">
                 <p className="text-sm leading-relaxed text-[#111827]">
-                  O Fundo Constitucional de Financiamento do Nordeste (FNE), administrado pelo BNB,
-                  concede tratamento preferencial às atividades produtivas de:
+                  Durante a modernização de um sistema do BNB para arquitetura orientada a eventos
+                  (EDA), assinale a afirmação tecnicamente correta:
                 </p>
 
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center gap-2.5 rounded-md border border-[#E2E8F0] bg-[#F8F9FA] px-3 py-2 text-[#4B5563]/60 line-through">
                     <Scissors className="h-3.5 w-3.5 shrink-0 text-[#A6193C]" />
                     <span className="font-semibold">A)</span>
-                    <span>Exclusivamente grandes indústrias exportadoras.</span>
+                    <span>No MVC, o Model gerencia diretamente as requisições HTTP.</span>
                   </div>
                   <div className="flex items-center gap-2.5 rounded-md border border-[#15803D] bg-[#F0FDF4] px-3 py-2 text-[#111827]">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
                     <span className="font-semibold text-[#15803D]">B)</span>
                     <span>
-                      Pequenos e miniprodutores rurais, além de micro e pequenas empresas.
+                      Produtores emitem eventos de forma desacoplada e consumidores os processam
+                      assincronamente.
                     </span>
                   </div>
                   <div className="flex items-center gap-2.5 rounded-md border border-[#E2E8F0] bg-[#F8F9FA] px-3 py-2 text-[#4B5563]/60 line-through">
                     <Scissors className="h-3.5 w-3.5 shrink-0 text-[#A6193C]" />
                     <span className="font-semibold">C)</span>
-                    <span>Operações exclusivamente fora da região do semiárido.</span>
+                    <span>Contêineres virtualizam hardware físico com kernel isolado por app.</span>
                   </div>
                 </div>
               </div>

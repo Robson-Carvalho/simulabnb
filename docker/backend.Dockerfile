@@ -1,5 +1,17 @@
 # syntax=docker/dockerfile:1
 
+FROM node:20-alpine AS development
+WORKDIR /app
+
+COPY backend/package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+COPY backend/ ./
+
+EXPOSE 4040
+
+CMD ["npm", "run", "dev"]
+
 FROM node:20-alpine AS builder
 WORKDIR /app
 

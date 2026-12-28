@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   addTopicController,
+  applyEditalController,
   createDisciplineController,
   listDisciplinesController,
   updateDisciplineController
@@ -16,6 +17,7 @@ import {
 const router = Router();
 
 router.get('/', listDisciplinesController);
+router.post('/apply-edital', applyEditalController);
 router.post('/', validateRequest({ body: createDisciplineSchema }), createDisciplineController);
 router.patch(
   '/:id',

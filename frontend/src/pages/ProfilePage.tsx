@@ -157,7 +157,7 @@ export function ProfilePage() {
       } else {
         const res = await api.resetAllStudyData();
         setCleanFeedback(
-          `Limpeza completa concluída: ${res.deletedQuestions} questão(ões), ${res.deletedAnswers} resposta(s), ${res.deletedMockExams} simulado(s) e ${res.deletedSchedules} bloco(s) de cronograma removidos.`
+          `Histórico e cronograma zerados: ${res.deletedAnswers} resposta(s), ${res.deletedMockExams} simulado(s) e ${res.deletedSchedules} bloco(s) removidos. O Banco de Questões foi preservado.`
         );
       }
       setConfirmAction(null);
@@ -468,10 +468,11 @@ export function ProfilePage() {
                   <p className="text-xs font-semibold text-[#B91C1C]">
                     {confirmAction === 'history'
                       ? 'Confirmar exclusão de todo o histórico de respostas e simulados?'
-                      : 'Confirmar limpeza completa (respostas, simulados, cronograma e questões cadastradas)?'}
+                      : 'Confirmar exclusão do histórico (respostas e simulados) e dos blocos do cronograma?'}
                   </p>
                   <p className="text-xs text-[#4B5563]">
-                    Esta ação não pode ser desfeita. Suas disciplinas e seu perfil serão mantidos.
+                    Esta ação não pode ser desfeita. O Banco de Questões, as disciplinas e o seu
+                    perfil permanecem intactos.
                   </p>
                   <div className="flex gap-2">
                     <Button
@@ -510,7 +511,7 @@ export function ProfilePage() {
                     onClick={() => setConfirmAction('all')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Limpar tudo (histórico, cronograma e questões)
+                    Zerar histórico e cronograma (mantém questões)
                   </Button>
                 </>
               )}

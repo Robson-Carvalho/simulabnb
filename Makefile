@@ -20,7 +20,7 @@ dev: ## Sobe os containers de desenvolvimento
 	$(COMPOSE_DEV) up -d
 
 dev-build: ## Reconstroi e sobe os containers de desenvolvimento
-	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) up -d --build --force-recreate
 
 down: ## Para e remove os containers de desenvolvimento
 	$(COMPOSE_DEV) down

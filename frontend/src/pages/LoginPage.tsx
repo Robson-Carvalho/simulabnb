@@ -10,8 +10,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('estudante@simulabnb.com.br');
-  const [password, setPassword] = useState('SimulaBNB@2027');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,7 +117,7 @@ export function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-5 flex items-center justify-between border-t border-[#E2E8F0] pt-4 text-xs text-[#4B5563]">
+            <div className="mt-5 flex items-center justify-center border-t border-[#E2E8F0] pt-4 text-xs text-[#4B5563]">
               <button
                 type="button"
                 className="font-medium text-[#A6193C] hover:underline"
@@ -128,9 +128,6 @@ export function LoginPage() {
               >
                 {mode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Fazer login'}
               </button>
-              <Link to="/app/dashboard" className="hover:text-[#111827]">
-                Ir direto ao painel
-              </Link>
             </div>
           </CardContent>
         </Card>

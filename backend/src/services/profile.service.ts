@@ -45,7 +45,7 @@ async function resolveActiveUser(userId?: string): Promise<typeof users.$inferSe
       email: 'estudante@simulabnb.com.br',
       passwordHash,
       role: 'student',
-      targetRole: 'Analista Bancário — BNB FGV 2027',
+      targetRole: 'Especialista Técnico — Analista de Sistemas (BNB FGV 2027)',
       dailyHoursGoal: 3,
       weeklyQuestionsGoal: 150,
       targetAccuracy: 80
@@ -163,7 +163,6 @@ export async function resetAllStudyData(): Promise<{
   deletedAnswers: number;
   deletedMockExams: number;
   deletedSchedules: number;
-  deletedQuestions: number;
 }> {
   const db = getDb();
 
@@ -171,13 +170,11 @@ export async function resetAllStudyData(): Promise<{
     const deletedAnswers = await tx.delete(answerHistory).returning({ id: answerHistory.id });
     const deletedMockExams = await tx.delete(mockExams).returning({ id: mockExams.id });
     const deletedSchedules = await tx.delete(studySchedules).returning({ id: studySchedules.id });
-    const deletedQuestions = await tx.delete(questions).returning({ id: questions.id });
 
     return {
       deletedAnswers: deletedAnswers.length,
       deletedMockExams: deletedMockExams.length,
-      deletedSchedules: deletedSchedules.length,
-      deletedQuestions: deletedQuestions.length
+      deletedSchedules: deletedSchedules.length
     };
   });
 }

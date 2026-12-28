@@ -1,6 +1,8 @@
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import { getDb } from '../config/database';
+import { BNB_2022_COMPLETE_EXAM } from '../db/bnb2022ExamPack';
+import { FGV_ANALISTA_SISTEMAS_PACK } from '../db/fgvAnalistaPack';
 import { answerHistory, questions } from '../db/schema';
 import { AppError } from '../middlewares/error.middleware';
 import {
@@ -50,6 +52,10 @@ export function mapQuestionRowToDto(row: typeof questions.$inferSelect): Questio
     comentario: row.comentario,
     dificuldade: row.dificuldade as QuestionDto['dificuldade'],
     origem: row.origem as QuestionDto['origem'],
+    tipo: (row.tipo === 'CERTO_ERRADO' ||
+    (!row.alternativaC.trim() && !row.alternativaD.trim() && !row.alternativaE.trim())
+      ? 'CERTO_ERRADO'
+      : 'MULTIPLA_ESCOLHA') as QuestionDto['tipo'],
     createdAt: row.createdAt.toISOString()
   };
 }
@@ -78,6 +84,9 @@ export async function listQuestions(filters: QuestionFilterInput): Promise<{
   }
   if (filters.dificuldade) {
     conditions.push(eq(questions.dificuldade, filters.dificuldade));
+  }
+  if (filters.tipo) {
+    conditions.push(eq(questions.tipo, filters.tipo));
   }
   if (filters.search) {
     const pattern = `%${filters.search}%`;
@@ -141,7 +150,8 @@ export async function createQuestion(input: CreateQuestionInput): Promise<Questi
       gabarito: input.gabarito,
       comentario: input.comentario,
       dificuldade: input.dificuldade,
-      origem: input.origem
+      origem: input.origem,
+      tipo: input.tipo
     })
     .returning();
 
@@ -405,7 +415,8 @@ export async function confirmSpreadsheetImport(rows: QuestionImportRow[]): Promi
           gabarito: row.gabarito,
           comentario: row.comentario,
           dificuldade: row.dificuldade,
-          origem: row.origem
+          origem: row.origem,
+          tipo: row.tipo
         })
         .returning();
 
@@ -418,5 +429,53 @@ export async function confirmSpreadsheetImport(rows: QuestionImportRow[]): Promi
   return {
     importedCount: createdItems.length,
     items: createdItems
+  };
+}
+
+export async function importBnbFgvAnalistaPack(): Promise<{
+  importedCount: number;
+  skippedDuplicates: number;
+  totalInPack: number;
+}> {
+  const db = getDb();
+  const existingRows = await db.select({ enunciado: questions.enunciado }).from(questions);
+  const existingSet = new Set(existingRows.map((r) => r.enunciado.trim().toLowerCase()));
+
+  const toInsert = FGV_ANALISTA_SISTEMAS_PACK.filter(
+    (q) => !existingSet.has(q.enunciado.trim().toLowerCase())
+  );
+
+  if (toInsert.length > 0) {
+    await confirmSpreadsheetImport(toInsert);
+  }
+
+  return {
+    importedCount: toInsert.length,
+    skippedDuplicates: FGV_ANALISTA_SISTEMAS_PACK.length - toInsert.length,
+    totalInPack: FGV_ANALISTA_SISTEMAS_PACK.length
+  };
+}
+
+export async function importBnb2022CompleteExam(): Promise<{
+  importedCount: number;
+  skippedDuplicates: number;
+  totalInPack: number;
+}> {
+  const db = getDb();
+  const existingRows = await db.select({ enunciado: questions.enunciado }).from(questions);
+  const existingSet = new Set(existingRows.map((r) => r.enunciado.trim().toLowerCase()));
+
+  const toInsert = BNB_2022_COMPLETE_EXAM.filter(
+    (q) => !existingSet.has(q.enunciado.trim().toLowerCase())
+  );
+
+  if (toInsert.length > 0) {
+    await confirmSpreadsheetImport(toInsert);
+  }
+
+  return {
+    importedCount: toInsert.length,
+    skippedDuplicates: BNB_2022_COMPLETE_EXAM.length - toInsert.length,
+    totalInPack: BNB_2022_COMPLETE_EXAM.length
   };
 }

@@ -2,6 +2,7 @@ export type Banca = 'FGV' | 'Cesgranrio' | 'Cebraspe' | 'FCC' | 'Outra';
 export type Gabarito = 'A' | 'B' | 'C' | 'D' | 'E';
 export type Dificuldade = 'FACIL' | 'MEDIA' | 'DIFICIL';
 export type OrigemQuestao = 'REAL' | 'INEDITA';
+export type TipoQuestao = 'MULTIPLA_ESCOLHA' | 'CERTO_ERRADO';
 export type DayOfWeek =
   | 'SEGUNDA'
   | 'TERCA'
@@ -68,6 +69,7 @@ export interface Question {
   comentario: string;
   dificuldade: Dificuldade;
   origem: OrigemQuestao;
+  tipo: TipoQuestao;
   createdAt: string;
 }
 
@@ -86,6 +88,7 @@ export interface QuestionImportRow {
   comentario: string;
   dificuldade: Dificuldade;
   origem: OrigemQuestao;
+  tipo?: TipoQuestao;
 }
 
 export interface ImportRowError {

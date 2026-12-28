@@ -1,0 +1,1 @@
+ALTER TABLE "users" ALTER COLUMN "target_role" SET DEFAULT 'Especialista Técnico — Analista de Sistemas (BNB FGV 2027)';

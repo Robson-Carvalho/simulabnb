@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { CheckCircle2, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateFeedback';
@@ -16,6 +16,8 @@ export function DisciplinesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [syncingEdital, setSyncingEdital] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [examWeight, setExamWeight] = useState('1.5');
   const [description, setDescription] = useState('');
@@ -39,6 +41,23 @@ export function DisciplinesPage() {
   useEffect(() => {
     void loadDisciplines();
   }, [loadDisciplines]);
+
+  async function handleApplyAnalistaEdital() {
+    setSyncingEdital(true);
+    setSyncMessage(null);
+    setError(null);
+    try {
+      const res = await api.applyAnalistaEdital();
+      setSyncMessage(
+        `Edital BNB — Analista de Sistemas sincronizado: ${res.disciplinesSynced} disciplinas, ${res.topicsSynced} assuntos${res.removedUnusedDisciplines > 0 ? ` (${res.removedUnusedDisciplines} disciplina(s) antiga(s) sem questões removida(s))` : ''}.`
+      );
+      await loadDisciplines();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Erro ao aplicar edital.');
+    } finally {
+      setSyncingEdital(false);
+    }
+  }
 
   async function handleCreateDiscipline(event: FormEvent) {
     event.preventDefault();
@@ -83,14 +102,33 @@ export function DisciplinesPage() {
             Disciplinas & Assuntos
           </h1>
           <p className="mt-1 text-sm text-[#4B5563]">
-            Estrutura curricular do edital BNB com pesos de prova por matéria e tópico.
+            Edital verticalizado BNB — Especialista Técnico: Analista de Sistemas (Desenvolvimento
+            de Sistemas · FGV 2027).
           </p>
         </div>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Nova Disciplina
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleApplyAnalistaEdital()}
+            disabled={syncingEdital}
+          >
+            <RefreshCw className={syncingEdital ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+            {syncingEdital ? 'Sincronizando...' : 'Aplicar Edital Analista de Sistemas'}
+          </Button>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Nova Disciplina
+          </Button>
+        </div>
       </div>
+
+      {syncMessage && (
+        <div className="flex items-center gap-2 rounded-md border border-[#15803D]/30 bg-[#F0FDF4] px-4 py-3 text-xs font-medium text-[#15803D]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{syncMessage}</span>
+        </div>
+      )}
 
       {loading ? (
         <LoadingState label="Carregando estrutura curricular..." />
