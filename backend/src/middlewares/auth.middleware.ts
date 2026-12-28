@@ -39,3 +39,25 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     next(new AppError('Token de autenticacao invalido ou expirado.', 401, 'INVALID_TOKEN'));
   }
 }
+
+export function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): void {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    next();
+    return;
+  }
+
+  const token = header.slice('Bearer '.length).trim();
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as AuthUser;
+    req.user = {
+      id: decoded.id,
+      name: decoded.name,
+      email: decoded.email,
+      role: decoded.role
+    };
+  } catch {
+    // Token invalido e ignorado em rotas opcionais
+  }
+  next();
+}

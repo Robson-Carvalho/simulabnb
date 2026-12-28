@@ -18,6 +18,14 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 180 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: varchar('role', { length: 20 }).notNull().default('student'),
+  targetRole: varchar('target_role', { length: 120 })
+    .notNull()
+    .default('Analista Bancário — BNB FGV 2027'),
+  examDate: varchar('exam_date', { length: 20 }),
+  dailyHoursGoal: real('daily_hours_goal').notNull().default(3),
+  weeklyQuestionsGoal: integer('weekly_questions_goal').notNull().default(150),
+  targetAccuracy: integer('target_accuracy').notNull().default(80),
+  bio: text('bio').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
@@ -96,6 +104,8 @@ export const studySchedules = pgTable(
     plannedMinutes: integer('planned_minutes').notNull(),
     targetQuestions: integer('target_questions').notNull().default(20),
     reviewType: varchar('review_type', { length: 20 }).notNull().default('QUESTOES'),
+    scheduledTime: varchar('scheduled_time', { length: 20 }).notNull().default(''),
+    notes: text('notes').notNull().default(''),
     completed: boolean('completed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
   },

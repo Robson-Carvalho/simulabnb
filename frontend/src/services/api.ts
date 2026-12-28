@@ -15,7 +15,8 @@ import type {
   ScheduleItem,
   ScheduleResponse,
   SpreadsheetPreviewResult,
-  Topic
+  Topic,
+  UserProfile
 } from '@/types';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
@@ -49,6 +50,10 @@ export function getStoredUser(): AuthUser | null {
 
 export function setAuthSession(token: string, user: AuthUser): void {
   localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+}
+
+export function updateStoredUser(user: AuthUser): void {
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
 }
 
@@ -102,9 +107,50 @@ export const api = {
     });
   },
 
+  // Profile
+  getProfile() {
+    return request<{ profile: UserProfile }>('/profile');
+  },
+  updateProfile(input: {
+    name?: string;
+    targetRole?: string;
+    examDate?: string | null;
+    dailyHoursGoal?: number;
+    weeklyQuestionsGoal?: number;
+    targetAccuracy?: number;
+    bio?: string;
+  }) {
+    return request<{ profile: UserProfile }>('/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(input)
+    });
+  },
+  changePassword(currentPassword: string, newPassword: string) {
+    return request<{ message: string }>('/profile/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+  },
+  clearStudyHistory() {
+    return request<{ deletedAnswers: number; deletedMockExams: number }>('/profile/history', {
+      method: 'DELETE'
+    });
+  },
+  resetAllStudyData() {
+    return request<{
+      deletedAnswers: number;
+      deletedMockExams: number;
+      deletedSchedules: number;
+      deletedQuestions: number;
+    }>('/profile/reset-data', {
+      method: 'POST'
+    });
+  },
+
   // Analytics
-  getDashboardAnalytics() {
-    return request<DashboardAnalytics>('/analytics/dashboard');
+  getDashboardAnalytics(days?: number | 'all') {
+    const qs = days && days !== 'all' ? `?days=${days}` : '';
+    return request<DashboardAnalytics>(`/analytics/dashboard${qs}`);
   },
 
   // Disciplines & Topics
@@ -194,16 +240,36 @@ export const api = {
     plannedMinutes: number;
     targetQuestions: number;
     reviewType: ReviewType;
+    scheduledTime?: string;
+    notes?: string;
   }) {
     return request<{ item: ScheduleItem }>('/schedules', {
       method: 'POST',
       body: JSON.stringify(input)
     });
   },
-  toggleScheduleItem(id: string, completed: boolean) {
+  updateScheduleItem(
+    id: string,
+    input: {
+      disciplineId?: string;
+      topicName?: string;
+      dayOfWeek?: DayOfWeek;
+      completed?: boolean;
+      plannedMinutes?: number;
+      targetQuestions?: number;
+      reviewType?: ReviewType;
+      scheduledTime?: string;
+      notes?: string;
+    }
+  ) {
     return request<{ item: ScheduleItem }>(`/schedules/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ completed })
+      body: JSON.stringify(input)
+    });
+  },
+  deleteScheduleItem(id: string) {
+    return request<{ deleted: { id: string } }>(`/schedules/${id}`, {
+      method: 'DELETE'
     });
   },
 

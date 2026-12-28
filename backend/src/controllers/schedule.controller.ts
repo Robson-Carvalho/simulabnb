@@ -5,6 +5,7 @@ import type {
 } from '../schemas/schedule.schema';
 import {
   createScheduleItem,
+  deleteScheduleItem,
   listScheduleItems,
   updateScheduleItem
 } from '../services/schedule.service';
@@ -46,6 +47,19 @@ export async function updateScheduleController(
       req.body as UpdateScheduleItemInput
     );
     res.status(200).json({ item: updated });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteScheduleController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const deleted = await deleteScheduleItem(String(req.params.id));
+    res.status(200).json({ deleted });
   } catch (error) {
     next(error);
   }

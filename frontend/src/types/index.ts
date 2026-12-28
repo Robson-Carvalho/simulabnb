@@ -19,6 +19,22 @@ export interface AuthUser {
   role: 'student' | 'admin';
 }
 
+export interface UserProfile extends AuthUser {
+  targetRole: string;
+  examDate: string | null;
+  dailyHoursGoal: number;
+  weeklyQuestionsGoal: number;
+  targetAccuracy: number;
+  bio: string;
+  createdAt: string;
+  stats: {
+    totalQuestionsBank: number;
+    totalAnswered: number;
+    completedMockExams: number;
+    scheduleBlocksCount: number;
+  };
+}
+
 export interface Topic {
   id: string;
   disciplineId: string;
@@ -97,17 +113,30 @@ export interface ScheduleItem {
   plannedMinutes: number;
   targetQuestions: number;
   reviewType: ReviewType;
+  scheduledTime: string;
+  notes: string;
   completed: boolean;
+}
+
+export interface ScheduleDisciplineAllocation {
+  disciplineId: string;
+  disciplineName: string;
+  plannedMinutes: number;
+  completedMinutes: number;
+  targetQuestions: number;
+  blocksCount: number;
 }
 
 export interface ScheduleResponse {
   items: ScheduleItem[];
   summary: {
     totalPlannedMinutes: number;
+    completedMinutes: number;
     completedCount: number;
     totalCount: number;
     targetQuestionsWeek: number;
   };
+  byDiscipline: ScheduleDisciplineAllocation[];
 }
 
 export interface MockExam {
@@ -154,13 +183,32 @@ export interface MockExamResult {
   }>;
 }
 
+export interface TopicPerformance {
+  disciplina: string;
+  assunto: string;
+  answered: number;
+  correct: number;
+  wrong: number;
+  accuracy: number;
+  examWeight: number;
+  status: 'CRITICO' | 'ATENCAO' | 'DOMINADO';
+  priority: 'ALTA' | 'MEDIA' | 'BAIXA';
+  recommendation: string;
+}
+
 export interface DashboardAnalytics {
+  periodDays: number | null;
   overview: {
     totalQuestionsBank: number;
     totalAnswered: number;
+    totalCorrect: number;
+    totalWrong: number;
     overallAccuracy: number;
+    targetAccuracy: number;
     completedMockExams: number;
+    averageMockExamScore: number | null;
     weakSpotsCount: number;
+    activeStudyDays: number;
   };
   byDiscipline: Array<{
     disciplina: string;
@@ -168,20 +216,16 @@ export interface DashboardAnalytics {
     examWeight: number;
     answered: number;
     correct: number;
+    wrong: number;
     accuracy: number;
   }>;
   evolution: Array<{
+    date: string;
     period: string;
     accuracy: number;
     answered: number;
+    correct: number;
   }>;
-  weakSpots: Array<{
-    disciplina: string;
-    assunto: string;
-    answered: number;
-    accuracy: number;
-    examWeight: number;
-    priority: 'ALTA' | 'MEDIA';
-    recommendation: string;
-  }>;
+  byTopic: TopicPerformance[];
+  weakSpots: TopicPerformance[];
 }

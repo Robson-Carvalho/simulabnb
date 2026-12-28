@@ -6,6 +6,7 @@ import { ImportQuestionsPage } from '@/pages/ImportQuestionsPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MockExamsPage } from '@/pages/MockExamsPage';
+import { ProfilePage } from '@/pages/ProfilePage';
 import { QuestionsPage } from '@/pages/QuestionsPage';
 import { SchedulePage } from '@/pages/SchedulePage';
 
@@ -24,6 +25,7 @@ export function App() {
           <Route path="disciplinas" element={<DisciplinesPage />} />
           <Route path="cronograma" element={<SchedulePage />} />
           <Route path="simulados" element={<MockExamsPage />} />
+          <Route path="perfil" element={<ProfilePage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

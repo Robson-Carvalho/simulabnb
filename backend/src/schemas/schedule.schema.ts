@@ -19,14 +19,21 @@ export const createScheduleItemSchema = z.object({
   dayOfWeek: dayOfWeekEnum,
   plannedMinutes: z.coerce.number().int().min(15).max(480),
   targetQuestions: z.coerce.number().int().min(0).max(200).default(20),
-  reviewType: reviewTypeEnum.default('QUESTOES')
+  reviewType: reviewTypeEnum.default('QUESTOES'),
+  scheduledTime: z.string().trim().max(20).optional().default(''),
+  notes: z.string().trim().max(500).optional().default('')
 });
 
 export const updateScheduleItemSchema = z.object({
+  disciplineId: z.string().trim().min(1).optional(),
+  topicName: z.string().trim().min(2).max(160).optional(),
+  dayOfWeek: dayOfWeekEnum.optional(),
   completed: z.boolean().optional(),
   plannedMinutes: z.coerce.number().int().min(15).max(480).optional(),
   targetQuestions: z.coerce.number().int().min(0).max(200).optional(),
-  reviewType: reviewTypeEnum.optional()
+  reviewType: reviewTypeEnum.optional(),
+  scheduledTime: z.string().trim().max(20).optional(),
+  notes: z.string().trim().max(500).optional()
 });
 
 export const scheduleIdParamSchema = z.object({

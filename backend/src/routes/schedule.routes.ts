@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createScheduleController,
+  deleteScheduleController,
   listScheduleController,
   updateScheduleController
 } from '../controllers/schedule.controller';
@@ -19,6 +20,11 @@ router.patch(
   '/:id',
   validateRequest({ params: scheduleIdParamSchema, body: updateScheduleItemSchema }),
   updateScheduleController
+);
+router.delete(
+  '/:id',
+  validateRequest({ params: scheduleIdParamSchema }),
+  deleteScheduleController
 );
 
 export default router;
